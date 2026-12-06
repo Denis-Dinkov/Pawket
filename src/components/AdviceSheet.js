@@ -26,11 +26,11 @@ export function AdviceCard({ tip }) {
 }
 
 // "What to improve": all of the dog's advice
-export default function AdviceSheet({ visible, onClose, advice, petName, expression, stage }) {
+export default function AdviceSheet({ visible, onClose, advice, petName, species, expression, stage }) {
   return (
     <Sheet visible={visible} onClose={onClose}>
       <View style={s.head}>
-        <Pet expression={expression} stage={stage} size={110} />
+        <Pet species={species} expression={expression} stage={stage} size={110} />
         <Text style={s.h1}>{t('Съветите на {0}', { 0: petName })}</Text>
         <Text style={s.sub}>{t('Какво можеш да подобриш в бюджета си')}</Text>
       </View>

@@ -207,8 +207,8 @@ export function getAdvice({ expenses, incomes, incomeEntries, recurring = [], ye
   if (daily && daily.todayLimit > 0) {
     add(20, {
       id: 'daily-limit', tone: 'tip', icon: 'calendar-outline',
-      title: t('Лимитът ти за днес е {0}', { 0: money(daily.todayLimit) }),
-      text: t('Всяка сутрин свободните пари{2} се делят на дните до края на месеца ({0}). Днес това са {1}. Всеки разход се вади от тях, а утре лимитът се смята наново. Лимитът пази {s}% за спестяване — ако го спазваш, те остават.', { 0: daysLeft, 1: money(daily.todayLimit), 2: pending > 0 ? t(' след предстоящите плащания ({0})', { 0: money(pending) }) : '' }),
+      title: t('Днес харчи до {0}', { 0: money(daily.todayLimit) }),
+      text: t('Остават ти {0} за {1} дни — това прави {2} на ден. Така в края на месеца ще имаш {3} спестени.', { 0: money(daily.morningFree), 1: daysLeft, 2: money(daily.todayLimit), 3: money(daily.savings) }),
     });
   }
 

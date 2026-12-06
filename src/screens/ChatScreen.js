@@ -9,6 +9,7 @@ import { useStore, CHAT_KEY } from '../store';
 import { colors, radius } from '../theme';
 import { petStatus } from '../pet/logic';
 import Pet from '../pet/Pet';
+import { speciesOf } from '../pet/species';
 import Touch from '../components/ui/Touch';
 import Pill from '../components/ui/Pill';
 import Sheet from '../components/ui/Sheet';
@@ -364,7 +365,7 @@ export default function ChatScreen({ onClose }) {
     <View style={[s.root, { paddingBottom: keyboard }]}>
       <View style={s.header}>
         <View style={s.avatar}>
-          <Pet expression={status.expression} stage={status.stage.key} size={44} animate={false} />
+          <Pet species={speciesOf(pet)} expression={status.expression} stage={status.stage.key} size={44} animate={false} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.title} accessibilityRole="header" numberOfLines={1}>{t('Съвети с {0}', { 0: pet.name })}</Text>
@@ -394,7 +395,7 @@ export default function ChatScreen({ onClose }) {
       >
         {messages.length === 0 && (
           <View style={s.empty}>
-            <Pet expression={status.expression} stage={status.stage.key} size={120} />
+            <Pet species={speciesOf(pet)} expression={status.expression} stage={status.stage.key} size={120} />
             <Text style={s.hello}>{t('Питай ме за парите си 🐾')}</Text>
             <Text style={s.sub}>
               {t('Виждам бюджета, разходите, целите и плащанията ти в Pawket и отговарям според тях. Говоря само за пари.')}

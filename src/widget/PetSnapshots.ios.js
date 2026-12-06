@@ -47,10 +47,10 @@ function removeStale(dir, key) {
  * Renders every expression for the current stage and outfit off-screen and saves them as PNGs in the
  * shared App Group folder, where the widget and the Live Activity read them. onDone() — to refresh both.
  */
-function PetSnapshots({ stageKey, head = null, neck = null, onDone }) {
+function PetSnapshots({ species = 'dog', stageKey, head = null, neck = null, onDone }) {
   const refs = useRef({});
   const dir = getWidgetsDirectory();
-  const key = stageKey ? lookKey(stageKey, { head, neck }) : null;
+  const key = stageKey ? lookKey(stageKey, { head, neck }, species) : null;
   // The look whose snapshots are saved; the hidden dogs unmount once that matches
   const [doneKey, setDoneKey] = useState(null);
 
@@ -94,7 +94,7 @@ function PetSnapshots({ stageKey, head = null, neck = null, onDone }) {
           collapsable={false}
           style={{ width: VIEW, height: VIEW, alignItems: 'center', justifyContent: 'flex-end' }}
         >
-          <Pet expression={expr} stage={stageKey} head={head} neck={neck} size={dog} grow={false} animate={false} />
+          <Pet species={species} expression={expr} stage={stageKey} head={head} neck={neck} size={dog} grow={false} animate={false} />
         </View>
       ))}
     </View>

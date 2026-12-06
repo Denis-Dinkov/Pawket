@@ -347,7 +347,8 @@ export function StoreProvider({ children }) {
     importPayments();
     const sub = AppState.addEventListener('change', (st) => st === 'active' && importPayments());
     // Android: a payment made while Pawket stays open comes in too (on the iPhone the action records it by itself)
-    const timer = Platform.OS === 'android' ? setInterval(() => AppState.currentState === 'active' && importPayments(), 20000) : null;
+    // Web: the PWA can stay open while the automation sends a payment to the server, so it checks the same way
+    const timer = Platform.OS === 'android' || Platform.OS === 'web' ? setInterval(() => AppState.currentState === 'active' && importPayments(), 20000) : null;
     return () => {
       sub.remove();
       clearInterval(timer);
@@ -763,6 +764,7 @@ export function StoreProvider({ children }) {
       // Order and visibility of the Home sections
       setHomeLayout: (homeLayout) => setData((d) => ({ ...d, homeLayout })),
 
+      setPetSpecies: (species) => setData((d) => ({ ...d, pet: d.pet && { ...d.pet, species } })),
       setPetName: (name) => setData((d) => ({ ...d, pet: d.pet && { ...d.pet, name: name.trim() || defaultPetName() } })),
 
       resetAll: () => {

@@ -20,27 +20,29 @@ function Row({ label, value, strong }) {
 }
 
 /**
- * Today's limit in plain words: this morning's free money ÷ days left, minus what was spent today,
- * and what tomorrow's limit will be. Opened from the limit on Home (see dailyLimit in budget.js).
+ * "How much can I spend today?" in one sum: income minus what's spent, set aside for savings and still due
+ * is what's left; split over the days left, that's today's recommendation. Opened from Home (see dailyLimit in budget.js).
  */
 export default function LimitSheet({ visible, onClose, daily, now }) {
   if (!daily) return null;
   const month = monthLower(now.getMonth());
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  // Saved more than 20%: the row shows what was saved, not the 20%
-  const savingsTarget = daily.savings <= daily.income * daily.savingsShare + 0.005;
   const over = daily.overToday > 0;
+  // Spent before today: what makes the sum below add up to this morning's free money
+  const spentBefore = daily.morningFree > 0 ? daily.income - daily.savings - daily.pending - daily.morningFree : daily.spent;
 
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <Text style={s.title}>{over ? t('Над лимита днес') : t('Остават за днес')}</Text>
+      <Text style={s.title}>{over ? t('Днес си над препоръката с') : t('Днес можеш да похарчиш още')}</Text>
       <Money
         value={over ? daily.overToday : daily.leftToday}
         size={40}
         color={over || daily.eatenSavings > 0 ? colors.danger : colors.savings}
         style={{ textAlign: 'center', marginTop: 8 }}
       />
-      <Text style={s.sub}>{t('от {0} лимит за днес', { 0: exact(daily.todayLimit) })}</Text>
+      <Text style={s.sub}>
+        {t('Харчи до {0} на ден и в края на месеца ще имаш {1} спестени.', { 0: exact(daily.todayLimit), 1: exact(daily.savings) })}
+      </Text>
 
       {daily.eatenSavings > 0 && (
         <View style={s.alert}>
@@ -49,42 +51,26 @@ export default function LimitSheet({ visible, onClose, daily, now }) {
         </View>
       )}
 
-      <View style={s.card}>
-        <Row label={t('Лимит за днес')} value={exact(daily.todayLimit)} strong />
-        <Row label={t('− Похарчени днес')} value={exact(daily.spentToday)} />
-        <View style={s.sep} />
-        <Row label={over ? t('= Над лимита') : t('= Остават')} value={exact(over ? daily.overToday : daily.leftToday)} strong />
-      </View>
-
-      <Text style={s.section}>{t('Как се смята лимитът за днес')}</Text>
-      <View style={[s.card, { marginTop: 0 }]}>
-        <Row label={t('Свободни тази сутрин')} value={exact(daily.morningFree)} />
-        <Row label={t('÷ дни до {0} {1} (с днес)', { 0: lastDay, 1: month })} value={String(daily.days)} />
-        <View style={s.sep} />
-        <Row label={t('= Лимит за днес')} value={exact(daily.todayLimit)} strong />
-      </View>
-
-      <Text style={s.section}>{t('Откъде са свободните')}</Text>
+      <Text style={s.section}>{t('Сметката')}</Text>
       <View style={[s.card, { marginTop: 0 }]}>
         <Row label={t('Доход')} value={exact(daily.income)} />
-        <Row label={t('− Похарчени')} value={exact(daily.spent)} />
-        <Row label={savingsTarget ? t('− Спестяване ({s}%)') : t('− Спестени')} value={exact(daily.savings)} />
+        <Row label={t('− Вече похарчени')} value={exact(Math.max(0, spentBefore))} />
+        <Row label={t('− За спестяване')} value={exact(daily.savings)} />
         {daily.pending > 0 && <Row label={t('− Предстоящи плащания')} value={exact(daily.pending)} />}
         <View style={s.sep} />
-        <Row label={t('= Свободни сега')} value={exact(Math.max(0, daily.free))} strong />
+        <Row label={t('= Остават за харчене')} value={exact(daily.morningFree)} strong />
+        <Row label={t('÷ {0} дни до {1} {2}', { 0: daily.days, 1: lastDay, 2: month })} value={t('{0} на ден', { 0: exact(daily.todayLimit) })} strong />
       </View>
 
-      {daily.days > 1 && (
+      {daily.spentToday > 0 && (
         <Text style={s.tomorrow}>
-          {t('Утре: {0} на ден, ако днес не харчиш повече.', { 0: exact(daily.limitTomorrow) })}
+          {t('Днес: похарчени {0} от {1}.', { 0: exact(daily.spentToday), 1: exact(daily.todayLimit) })}
         </Text>
       )}
 
       <View style={s.notes}>
-        <Text style={s.note}>• {t('Всеки разход днес се вади изцяло от лимита за днес.')}</Text>
-        <Text style={s.note}>• {t('Всяка сутрин лимитът се смята наново от останалите пари: похарчиш ли по-малко, утре е по-голям; повече — по-малък.')}</Text>
-        <Text style={s.note}>• {t('Наемът, сметките и повтарящите се плащания намаляват лимита, но не се броят за превишение.')}</Text>
-        <Text style={s.note}>• {t('Харчиш ли по лимита, в края на месеца остават {s}% за спестяване.')}</Text>
+        <Text style={s.note}>• {t('Похарчиш ли по-малко днес, утре можеш повече. Похарчиш ли повече, утре — по-малко.')}</Text>
+        <Text style={s.note}>• {t('Наемът и сметките вече са извадени, затова не се броят за харчене над препоръката.')}</Text>
       </View>
     </Sheet>
   );

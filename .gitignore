@@ -19,3 +19,7 @@ web-build/
 # Gradle output of the local native modules
 modules/*/android/build/
 modules/*/android/.cxx/
+
+# Cloudflare (server/)
+.cloudflare/
+.wrangler/

@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { View, ScrollView, Alert, Platform, Switch, Linking, AppState } from 'react-native';
 import { Text, TextInput } from '../components/ui/AppText';
 import { Ionicons } from '@expo/vector-icons';
-import { useStore } from '../store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useStore, CHAT_KEY } from '../store';
 import { colors, BUCKETS, moneyShort, radius, monthLower, euroFirst } from '../theme';
 import { getIncome } from '../budget';
 import { cleanAmountInput, amountText, parseAmount } from '../format';
@@ -10,6 +11,7 @@ import { stageFor } from '../pet/logic';
 import Card from '../components/ui/Card';
 import IconBadge from '../components/ui/IconBadge';
 import Pet from '../pet/Pet';
+import { SPECIES, speciesOf } from '../pet/species';
 import ApplePayGuideScreen from './ApplePayGuideScreen';
 import Touch from '../components/ui/Touch';
 import NewCategorySheet from '../components/NewCategorySheet';
@@ -38,7 +40,7 @@ function confirm(title, msg, onYes, yes = t('Изтрий')) {
 }
 
 export default function SettingsScreen({ onClose, onTryApplePay }) {
-  const { incomes, pet, categories, settings, lastBackupAt, setIncomeFrom, setSplitFrom, setPetName, addCategory, removeCategory, resetAll, setSettings, exportData, restoreData, showToast } =
+  const { incomes, pet, categories, settings, lastBackupAt, setIncomeFrom, setSplitFrom, setPetName, setPetSpecies, addCategory, removeCategory, resetAll, setSettings, exportData, restoreData, showToast } =
     useStore();
   const reminder = settings.reminder;
   const [backupBusy, setBackupBusy] = useState(false);
@@ -66,7 +68,9 @@ export default function SettingsScreen({ onClose, onTryApplePay }) {
   const saveBackup = async () => {
     setBackupBusy(true);
     try {
-      await shareBackup(exportData());
+      // The chat with the dog lives under its own key; it travels in the same file
+      const chat = await AsyncStorage.getItem(CHAT_KEY).catch(() => null);
+      await shareBackup({ ...exportData(), chat: chat ? JSON.parse(chat) : [] });
     } catch {
       showToast({ text: t('Архивът не се запази. Опитай пак.'), icon: 'alert-circle' });
     } finally {
@@ -82,11 +86,13 @@ export default function SettingsScreen({ onClose, onTryApplePay }) {
       const when = backup.exportedAt ? dayLabel(backup.exportedAt) : t('неизвестна дата');
       confirm(t('Възстановяване от архив'), t('Архив от {0} с {1}. Сегашните данни ще бъдат заменени.', { 0: when, 1: plural(count, t('плащане'), t('плащания')) }), () => {
         restoreData(backup);
+        if (Array.isArray(backup.chat)) AsyncStorage.setItem(CHAT_KEY, JSON.stringify(backup.chat)).catch(() => {});
         showToast({ text: t('Данните са възстановени'), icon: 'checkmark-circle' });
         onClose();
       }, t('Възстанови'));
     } catch (e) {
-      Alert.alert(t('Не мога да отворя архива'), e.message);
+      if (Platform.OS === 'web') window.alert(`${t('Не мога да отворя архива')}\n\n${e.message}`);
+      else Alert.alert(t('Не мога да отворя архива'), e.message);
     }
   };
   const [newCategory, setNewCategory] = useState(false);
@@ -230,7 +236,7 @@ export default function SettingsScreen({ onClose, onTryApplePay }) {
         <Text style={s.group} accessibilityRole="header">{pet?.name}</Text>
         <Card>
           <View style={s.petRow}>
-            <Pet expression="happy" stage={stage.key} size={70} />
+            <Pet species={speciesOf(pet)} expression="happy" stage={stage.key} size={70} />
             <View style={{ flex: 1 }}>
               <Text style={s.label}>{t('Име на кучето')}</Text>
               <TextInput
@@ -247,6 +253,15 @@ export default function SettingsScreen({ onClose, onTryApplePay }) {
               </Text>
             </View>
           </View>
+          {/* Only once there is more than one animal to choose from */}
+          {Object.keys(SPECIES).length > 1 && (
+            <Segmented
+              style={{ marginTop: 12 }}
+              options={Object.entries(SPECIES).map(([key, sp]) => ({ key, label: sp.name }))}
+              value={speciesOf(pet)}
+              onChange={setPetSpecies}
+            />
+          )}
         </Card>
 
         <Text style={s.group} accessibilityRole="header">{t('Изглед')}</Text>

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Modal, View } from 'react-native';
 import { Text } from './ui/AppText';
 import Pet from '../pet/Pet';
+import { speciesOf } from '../pet/species';
 import Pill from './ui/Pill';
 import { colors, MONTHS, shadow, radius } from '../theme';
 import { expressionFor } from '../pet/logic';
@@ -23,7 +24,7 @@ export default function PetEventModal({ event, pet, stage, onClose }) {
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={s.backdrop}>
         <View style={s.card}>
-          <Pet expression={levelUp ? 'ecstatic' : expressionFor(best)} stage={(levelUp || stage).key} {...outfitOf(pet)} size={140} />
+          <Pet species={speciesOf(pet)} expression={levelUp ? 'ecstatic' : expressionFor(best)} stage={(levelUp || stage).key} {...outfitOf(pet)} size={140} />
           {levelUp && (
             <>
               <Text style={s.h1}>{t('{0} порасна', { 0: pet.name })}</Text>

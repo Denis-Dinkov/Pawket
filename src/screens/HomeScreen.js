@@ -23,6 +23,7 @@ import Segmented from '../components/ui/Segmented';
 import Touch from '../components/ui/Touch';
 import Bar from '../components/Bar';
 import Pet from '../pet/Pet';
+import { speciesOf } from '../pet/species';
 import PetRoom, { PetChips } from '../components/PetRoom';
 import Appear from '../components/ui/Appear';
 import { petLine } from '../pet/lines';
@@ -99,7 +100,7 @@ const DockHeader = memo(
         <Touch haptic={false} onPress={onPress} accessibilityLabel={t('Нагоре')} style={s.dockShadow}>
           <LinearGradient colors={[colors.roomFrom, colors.roomTo]} style={[s.dock, { paddingTop: topInset + 6 }]}>
             <View style={s.dockPet}>
-              <Pet expression={expression} stage={stageKey} {...outfitOf(pet)} size={52} animate={false} />
+              <Pet species={speciesOf(pet)} expression={expression} stage={stageKey} {...outfitOf(pet)} size={52} animate={false} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.dockName} numberOfLines={1}>
@@ -374,7 +375,7 @@ export default function HomeScreen({ year, month, onMonthChange, onOpenSettings,
                       ? overIncome
                         ? t('Над дохода с')
                         : t('Изхарчени от спестяванията')
-                      : t('Свободни до {0} {1}', { 0: ov.progress.daysInMonth, 1: monthLower(month) })
+                      : t('Остават ти до {0} {1}', { 0: ov.progress.daysInMonth, 1: monthLower(month) })
                     : ov.remaining < 0
                       ? t('Над дохода с')
                       : t('Остана от {0}', { 0: monthLower(month) })}
@@ -420,7 +421,7 @@ export default function HomeScreen({ year, month, onMonthChange, onOpenSettings,
                 >
                   <View style={s.todayHead}>
                     <Text style={s.label} numberOfLines={1}>
-                      {daily.eatenSavings > 0 ? t('От спестяванията') : daily.overToday > 0 ? t('Над лимита днес') : t('Остават за днес')}
+                      {daily.eatenSavings > 0 ? t('От спестяванията') : daily.overToday > 0 ? t('Над препоръката') : t('Днес още')}
                     </Text>
                     <Ionicons name="information-circle-outline" size={14} color={colors.muted} />
                   </View>
@@ -433,7 +434,7 @@ export default function HomeScreen({ year, month, onMonthChange, onOpenSettings,
                   {/* Before anything is spent today the caption would only repeat the number above it */}
                   {(todayBad || daily.spentToday > 0) && (
                     <Text style={[s.miniSub, todayBad && { color: colors.danger, fontWeight: '700' }]} numberOfLines={1}>
-                      {daily.eatenSavings > 0 ? t('лимит 0 €') : t('от {0} лимит', { 0: limitMoney(daily.todayLimit) })}
+                      {daily.eatenSavings > 0 ? t('лимит 0 €') : t('от {0} за днес', { 0: limitMoney(daily.todayLimit) })}
                     </Text>
                   )}
                 </Touch>
@@ -550,6 +551,7 @@ export default function HomeScreen({ year, month, onMonthChange, onOpenSettings,
         onClose={() => setAdviceOpen(false)}
         advice={advice}
         petName={pet.name}
+        species={speciesOf(pet)}
         expression={status.expression}
         stage={status.stage.key}
       />

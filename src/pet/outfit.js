@@ -1,4 +1,4 @@
-// Charlie's outfit: one item on the head and one around the neck. Pure logic, no RN imports.
+// The pet's outfit: one item on the head and one around the neck. Pure logic, no RN imports.
 
 // Which slot each reward goes in
 export const SLOTS = {
@@ -27,5 +27,5 @@ export function toggleItem(outfit, id) {
   return { ...outfit, [slot]: outfit[slot] === id ? null : id };
 }
 
-// A short key for a stage + outfit; the widget pictures are saved under it
-export const lookKey = (stageKey, outfit = {}) => `${stageKey}-${outfit.head || '0'}-${outfit.neck || '0'}`;
+// A short key for a species + stage + outfit; the widget pictures are saved under it
+export const lookKey = (stageKey, outfit = {}, species = 'dog') => `${species}-${stageKey}-${outfit.head || '0'}-${outfit.neck || '0'}`;

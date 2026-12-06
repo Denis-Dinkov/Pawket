@@ -90,21 +90,15 @@ const HEAD = {
   ),
 };
 
-// The younger pictures enlarge the head around (255, 190); the outfit follows that
-const FIT = {
-  kitten: 'translate(255 190) scale(1.2) translate(-255 -190)',
-  young: 'translate(255 190) scale(1.1) translate(-255 -190)',
-};
-
 // With his eyes shut (asleep, crying) the sunglasses go up on his forehead instead of hiding the face
 const EYES_SHUT = new Set(['sleeping', 'crying']);
 
 /**
  * The accessory layer, the same size as the picture (it overflows upwards for hats).
  * head / neck: reward ids; stage: the crown for "Шампион" when nothing else is on his head,
- * and a bigger fit for the younger pictures (their head is enlarged around the face).
+ * fit: an SVG transform that moves the items onto this animal and age (see species.js).
  */
-function Accessories({ size, head, neck, stage, expression }) {
+function Accessories({ size, head, neck, stage, fit = '', expression }) {
   const headItem = head || (stage === 'champion' ? 'crown' : null);
   if (!headItem && !neck) return null;
   const Head = headItem && HEAD[headItem];
@@ -119,7 +113,7 @@ function Accessories({ size, head, neck, stage, expression }) {
       style={{ position: 'absolute', left: 0, top: -TOP * k }}
       pointerEvents="none"
     >
-      <G transform={FIT[stage] || ''}>
+      <G transform={fit}>
       {Neck ? <Neck /> : null}
       {Head ? (
         raised ? (

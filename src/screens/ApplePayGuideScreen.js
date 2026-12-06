@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, Platform } from 'react-native';
 import { Text } from '../components/ui/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -12,6 +12,7 @@ import Touch from '../components/ui/Touch';
 import { themed } from '../themed';
 import { t, tList } from '../i18n';
 import { requestReminderPermission } from '../reminders';
+import { paymentInboxUrl } from '../pendingPayments';
 
 const STEPS = [
   tList(['Отвори „Команди“', 'Приложението Shortcuts → раздел „Автоматизация“ → бутон „+“.']),
@@ -21,10 +22,25 @@ const STEPS = [
   tList(['Готово', 'След всяко плащане Pawket записва разхода сам — дори при заключен телефон — обновява бюджета и ти изпраща известие. Новите плащания са оцветени, докато не ги погледнеш.']),
 ];
 
+// The web version (PWA) can't add a Shortcuts action, so the automation sends the payment to this install's
+// inbox on the server instead (src/pendingPayments.js); Pawket books it the next time it's opened.
+const WEB = Platform.OS === 'web';
+const WEB_STEPS = [
+  STEPS[0],
+  STEPS[1],
+  tList(['Добави „Вземи съдържанието на URL“', 'Нова празна автоматизация → потърси „URL“ → действие „Вземи съдържанието на URL“ (Get Contents of URL). На мястото на адреса постави своя адрес отдолу.']),
+  tList(['Изпрати сумата и магазина', 'Докосни стрелката до действието: „Метод“ → POST, „Тяло на заявката“ → JSON. Добави поле „amount“ с променливата „Сума“ и поле „merchant“ с „Търговец“.']),
+  tList(['Готово', 'След всяко плащане сумата отива в твоята кутия, дори при заключен телефон. Щом отвориш Pawket, плащанията се записват сами. Новите са оцветени, докато не ги погледнеш.']),
+];
+
 // Guide for the Shortcuts automation that records every Apple Pay payment ("Запиши плащане", works while locked).
 // The older "Open URLs" automation stays as an option for people who want to fill in the expense themselves.
 export default function ApplePayGuideScreen({ onClose, onTry }) {
   const [copied, setCopied] = useState(false);
+  const [inbox, setInbox] = useState(null);
+  useEffect(() => {
+    paymentInboxUrl().then(setInbox).catch(() => {});
+  }, []);
   // The action sends a notification for every payment it records, so setting it up is the moment to ask.
   // A short pause first, so the intro that says so is on screen before iOS asks.
   useEffect(() => {
@@ -32,7 +48,7 @@ export default function ApplePayGuideScreen({ onClose, onTry }) {
     return () => clearTimeout(id);
   }, []);
   const copy = async () => {
-    await Clipboard.setStringAsync(APPLE_PAY_TEMPLATE);
+    await Clipboard.setStringAsync(WEB ? inbox : APPLE_PAY_TEMPLATE);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -50,12 +66,14 @@ export default function ApplePayGuideScreen({ onClose, onTry }) {
         <IconBadge icon="logo-apple" color={colors.ink} size={64} solid />
         <Text style={s.h1}>{t('Запис след Apple Pay')}</Text>
         <Text style={s.sub}>
-          {t('След всяко плащане Pawket записва разхода сам, без да го отваряш, и ти праща известие. Категорията я помня по магазина.')}
+          {WEB
+            ? t('След всяко плащане Pawket записва разхода сам. Категорията я помня по магазина.')
+            : t('След всяко плащане Pawket записва разхода сам, без да го отваряш, и ти праща известие. Категорията я помня по магазина.')}
         </Text>
       </View>
 
       <Card style={{ gap: 16 }}>
-        {STEPS.map(([title, text], i) => (
+        {(WEB ? WEB_STEPS : STEPS).map(([title, text], i) => (
           <View key={title} style={s.step}>
             <View style={s.num}>
               <Text style={s.numText}>{i + 1}</Text>
@@ -68,13 +86,15 @@ export default function ApplePayGuideScreen({ onClose, onTry }) {
         ))}
       </Card>
 
-      <Text style={s.section}>{t('Или: да се отваря „Нов разход“')}</Text>
+      <Text style={s.section}>{WEB ? t('Твоят адрес') : t('Или: да се отваря „Нов разход“')}</Text>
       <Text style={[s.note, { marginBottom: 12 }]}>
-        {t('Вместо „Запиши плащане“ добави „URL кодиране“ на „Търговец“ и „Отвори URL адреси“ с шаблона отдолу ([Сума] → „Сума“, [Търговец] → резултата от „URL кодиране“). Тогава сам избираш категорията, но iOS не отваря приложения при заключен телефон и такова плащане се губи.')}
+        {WEB
+          ? t('Само твоят Pawket чете плащанията, изпратени на този адрес. Не го споделяй с никого.')
+          : t('Вместо „Запиши плащане“ добави „URL кодиране“ на „Търговец“ и „Отвори URL адреси“ с шаблона отдолу ([Сума] → „Сума“, [Търговец] → резултата от „URL кодиране“). Тогава сам избираш категорията, но iOS не отваря приложения при заключен телефон и такова плащане се губи.')}
       </Text>
       <Touch onPress={copy} style={s.template}>
         <Text style={s.code} selectable>
-          {APPLE_PAY_TEMPLATE}
+          {WEB ? inbox || '…' : APPLE_PAY_TEMPLATE}
         </Text>
         <View style={s.copy}>
           <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={16} color="#fff" />
@@ -92,7 +112,11 @@ export default function ApplePayGuideScreen({ onClose, onTry }) {
 
       <View style={s.notes}>
         <Text style={s.note}>{t('• Изисква iOS 17 или по-нов.')}</Text>
-        <Text style={s.note}>{t('• Не виждаш „Запиши плащане“? Отвори Pawket веднъж след обновяването.')}</Text>
+        {WEB ? (
+          <Text style={s.note}>{t('• Изтриеш ли Pawket от началния екран, адресът се сменя: настрой автоматизацията отново.')}</Text>
+        ) : (
+          <Text style={s.note}>{t('• Не виждаш „Запиши плащане“? Отвори Pawket веднъж след обновяването.')}</Text>
+        )}
         <Text style={s.note}>{t('• Работи за плащания с картите в Apple Wallet (телефон или часовник).')}</Text>
         <Text style={s.note}>{t('• Някои банки подават плащането със закъснение от няколко секунди.')}</Text>
       </View>

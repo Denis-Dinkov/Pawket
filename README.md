@@ -45,6 +45,14 @@ npm run go        # Expo Go: scan the QR code with your phone
 npm run web       # in the browser
 ```
 
+### Web version (PWA)
+An installable web app (Safari → Share → "Add to Home Screen"), hosted by a Cloudflare Worker in `server/`. The Worker also keeps an inbox per install for Apple Pay payments: the Shortcuts automation POSTs each payment to `/api/pay/<key>` (the guide in Settings shows the address), and the app books them when it's opened. No widgets, Live Activity or notifications on the web.
+```bash
+cd server && npm install && cd ..   # once
+npm run web:deploy                  # builds dist/ and deploys with the cf CLI
+```
+Locally: `npm run web:build`, then `cd server && npx cf dev`.
+
 ### Full app (dev build)
 Widgets, the Apple Pay entry and quick actions need a native build.
 

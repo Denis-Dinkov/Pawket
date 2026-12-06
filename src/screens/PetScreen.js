@@ -14,6 +14,7 @@ import { petLine } from '../pet/lines';
 import { dailyLimit } from '../budget';
 import { pendingSpend } from '../plans';
 import Pet from '../pet/Pet';
+import { speciesOf } from '../pet/species';
 import { ItemPreview } from '../pet/Accessories';
 import { outfitOf } from '../pet/outfit';
 import { weekMissions, streak, activityDays, rewardsState, missionsTotal, weekStart, MISSION_XP } from '../pet/missions';
@@ -241,7 +242,7 @@ export default function PetScreen({ onOpenChat }) {
                     accessibilityLabel={`${st.name}, ${st.xp} XP${reached ? (isCurrent ? t(', сегашният етап') : t(', достигнат')) : t(', предстои')}. ${STAGE_PERKS[st.key]}`}
                   >
                     <View style={[s.stepPet, !reached && { opacity: 0.5 }]}>
-                      <Pet expression="happy" stage={st.key} size={58} animate={false} />
+                      <Pet species={speciesOf(pet)} expression="happy" stage={st.key} size={58} animate={false} />
                     </View>
                     <Text style={[s.stepName, !reached && { color: colors.muted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                       {st.name}

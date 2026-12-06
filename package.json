@@ -16,7 +16,9 @@
     "check:i18n": "node scripts/check-i18n.js",
     "check": "npm test && npm run check:i18n",
     "version:bump": "node scripts/bump-version.js",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "web:build": "expo export --platform web",
+    "web:deploy": "npm run web:build && cd server && npx cf deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
@@ -49,5 +51,8 @@
     "react-native-view-shot": "5.1.0",
     "react-native-web": "^0.21.2"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
 }

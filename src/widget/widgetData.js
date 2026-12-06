@@ -6,6 +6,7 @@ import { dailyLimit, freeToSpend } from '../budget';
 import { pendingSpend, upcomingPayments } from '../plans';
 import { sessionState, SESSION_XP, NOSPEND_XP_BEFORE } from '../sessions';
 import { outfitOf, lookKey } from '../pet/outfit';
+import { speciesOf } from '../pet/species';
 import { t } from '../i18n';
 // Labels come in as props — the iOS widget function can't see anything outside itself
 const labels = () => ({ needsLabel: t('Нужди'), wantsLabel: t('Желания'), savingsLabel: t('Спестявания') });
@@ -99,7 +100,7 @@ export function widgetProps({ expenses = [], incomes = {}, incomeEntries = [], r
     petName: pet.name,
     stageKey: st.stage.key,
     // The picture to show: stage + outfit (PetSnapshots saves one set per look)
-    lookKey: lookKey(st.stage.key, outfitOf(pet)),
+    lookKey: lookKey(st.stage.key, outfitOf(pet), speciesOf(pet)),
     stageName: st.stage.name,
     expression: st.expression,
     emoji: WIDGET_EMOJI[st.expression],
@@ -227,7 +228,7 @@ export function activityEvent({ expenses = [], incomes = {}, incomeEntries = [],
   const free = freeToSpend(ov, pending);
   const base = {
     petName: pet.name,
-    lookKey: lookKey(st.stage.key, outfitOf(pet)),
+    lookKey: lookKey(st.stage.key, outfitOf(pet), speciesOf(pet)),
     expression: st.expression,
     emoji: WIDGET_EMOJI[st.expression],
     progress: -1,

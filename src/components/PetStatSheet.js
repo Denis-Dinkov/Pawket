@@ -6,6 +6,7 @@ import Sheet from './ui/Sheet';
 import Bar from './Bar';
 import Pill from './ui/Pill';
 import Pet from '../pet/Pet';
+import { speciesOf } from '../pet/species';
 import { colors, radius, money, pct } from '../theme';
 import { budgetScoreParts } from '../budget';
 import { STAGES, STAGE_PERKS, EXPRESSIONS, HUNGRY_AT, DAILY_XP, monthEndBonus } from '../pet/logic';
@@ -158,7 +159,7 @@ function Fullness({ status, pet, canFeed, onFeed, now }) {
   );
 }
 
-function Growth({ status }) {
+function Growth({ status, species }) {
   const bonus = monthEndBonus(status.score);
   return (
     <>
@@ -178,7 +179,7 @@ function Growth({ status }) {
           const current = i === status.index;
           return (
             <View key={st.key} style={[s.stage, i > 0 && s.sep]}>
-              <Pet expression="happy" stage={st.key} size={48} animate={false} style={!reached && { opacity: 0.45 }} />
+              <Pet species={species} expression="happy" stage={st.key} size={48} animate={false} style={!reached && { opacity: 0.45 }} />
               <View style={{ flex: 1 }}>
                 <Text style={[s.rowTitle, current && { color: colors.primary }]}>
                   {st.name}
@@ -231,14 +232,14 @@ export default function PetStatSheet({ stat, onClose, status, pet, advice, canFe
       {stat && (
         <View>
           <View style={s.head}>
-            <Pet expression={status.expression} stage={status.stage.key} size={110} />
+            <Pet species={speciesOf(pet)} expression={status.expression} stage={status.stage.key} size={110} />
             <Text style={s.title}>
               {TITLES[stat]} · {value}
             </Text>
           </View>
           {stat === 'mood' && <Mood status={status} advice={advice} />}
           {stat === 'fullness' && <Fullness status={status} pet={pet} canFeed={canFeed} onFeed={onFeed} now={now} />}
-          {stat === 'growth' && <Growth status={status} />}
+          {stat === 'growth' && <Growth status={status} species={speciesOf(pet)} />}
         </View>
       )}
     </Sheet>

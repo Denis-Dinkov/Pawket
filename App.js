@@ -26,6 +26,7 @@ import useIncomingAdd from './src/hooks/useIncomingAdd';
 import useWidgetSync from './src/widget/useWidgetSync';
 import PetSnapshots from './src/widget/PetSnapshots';
 import { outfitOf } from './src/pet/outfit';
+import { speciesOf } from './src/pet/species';
 import Touch from './src/components/ui/Touch';
 import { useOnTop } from './src/components/ui/Sheet';
 import { syncReminders, listenToReminders, notifySavingsEaten, ACTION_NO_SPEND } from './src/reminders';
@@ -35,6 +36,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { syncLiveActivity } from './src/widget/liveActivity';
 import { themed } from './src/themed';
 import { t, getLang } from './src/i18n';
+import useTopColor from './src/hooks/useTopColor';
 
 // Widget and Dynamic Island updates wait until the flying amount after saving (~1.3 s) is done
 const SYNC_DELAY = 1500;
@@ -56,10 +58,15 @@ const TABS = [
   { key: 'pet', icon: 'paw', get label() { return t('Чарли'); } },
 ];
 
-// iOS shows these pages as sheets that start below the status bar; on Android a modal covers the whole
-// screen, so its content is pushed below the status bar here
-const ModalFrame = ({ children }) =>
-  Platform.OS === 'android' ? <View style={{ flex: 1, paddingTop: RNStatusBar.currentHeight || 24, backgroundColor: colors.bg }}>{children}</View> : children;
+// iOS shows these pages as sheets that start below the status bar; on Android and in the installed web app
+// a modal covers the whole screen, so its content is pushed below the status bar here
+function ModalFrame({ children }) {
+  const insets = useSafeAreaInsets();
+  useTopColor(colors.bg);
+  if (Platform.OS === 'ios') return children;
+  const top = Platform.OS === 'android' ? RNStatusBar.currentHeight || 24 : insets.top;
+  return <View style={{ flex: 1, paddingTop: top, backgroundColor: colors.bg }}>{children}</View>;
+}
 
 // Only this re-renders when a toast comes and goes, not the whole screen behind it
 function ToastLayer() {
@@ -123,6 +130,8 @@ function Main() {
   // The font ships in the bundle; if loading fails, the app falls back to the system font
   const [fontsLoaded, fontError] = useFonts({ Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold, Onest_800ExtraBold });
   const now = new Date();
+  // Every tab starts with the room header; onboarding with the chestnut one
+  useTopColor(pet ? colors.roomFrom : colors.heroFrom);
   const [tab, setTabState] = useState('home');
   // Tabs opened once stay mounted (hidden), so switching back is instant and keeps the scroll position
   const [visited, setVisited] = useState(['home']);
@@ -358,7 +367,7 @@ function Main() {
       </Modal>
 
       <PetEventModal event={pendingEvent} pet={pet} stage={stageFor(pet.xp).stage} onClose={dismissEvent} />
-      <PetSnapshots stageKey={stageFor(pet.xp).stage.key} head={outfit.head} neck={outfit.neck} onDone={onSnapshots} />
+      <PetSnapshots species={speciesOf(pet)} stageKey={stageFor(pet.xp).stage.key} head={outfit.head} neck={outfit.neck} onDone={onSnapshots} />
     </View>
   );
 }

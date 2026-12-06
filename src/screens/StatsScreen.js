@@ -29,6 +29,7 @@ import { StatusBar } from 'expo-status-bar';
 
 const TOP_CATS = 3;
 import { themed } from '../themed';
+import { speciesOf } from '../pet/species';
 import { t } from '../i18n';
 
 export default function StatsScreen({ year, month, onMonthChange, onAdd, onOpenSettings }) {
@@ -163,6 +164,7 @@ export default function StatsScreen({ year, month, onMonthChange, onAdd, onOpenS
           onClose={() => setAdviceOpen(false)}
           advice={advice}
           petName={pet.name}
+          species={speciesOf(pet)}
           expression={status.expression}
           stage={status.stage.key}
         />

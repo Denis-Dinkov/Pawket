@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from './ui/AppText';
 import Touch from './ui/Touch';
 import Pet from '../pet/Pet';
+import { speciesOf } from '../pet/species';
 import RoomScene from './RoomScene';
 import { colors, radius, shadow } from '../theme';
 import { EXPRESSIONS, HUNGRY_AT } from '../pet/logic';
@@ -146,7 +147,7 @@ export default function PetRoom({ pet, status, bubble, bubbleAction, onBubble, o
       </Touch>
 
       <Touch haptic={false} pressScale={1} onPress={pet_} style={s.pet} accessibilityLabel={`${pet.name}, ${status.stage.name.toLowerCase()}, ${expr.label.toLowerCase()}`} accessibilityHint={t('Погали го')}>
-        <Pet expression={status.expression} stage={status.stage.key} {...outfitOf(pet)} size={150} bounceKey={`${bounceKey}-${pats}`} />
+        <Pet species={speciesOf(pet)} expression={status.expression} stage={status.stage.key} {...outfitOf(pet)} size={150} bounceKey={`${bounceKey}-${pats}`} />
       </Touch>
       {pats > 0 && !motionReduced() && <Hearts id={pats} />}
 

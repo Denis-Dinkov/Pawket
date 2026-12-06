@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="bg">
+  <head>
+    <meta charset="utf-8" />
+    <!-- viewport-fit=cover + black-translucent: in the installed app the page runs under the clock and the home
+         indicator, as the native app does; the screens keep clear of them with the safe-area insets -->
+    <!-- maximum-scale=1: iOS zooms into a field with text under 16px and stays zoomed after the keyboard closes -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>Pawket</title>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Pawket" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#F8F3EE" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17110D" media="(prefers-color-scheme: dark)" />
+    <style id="expo-reset">
+      /* The app's own background, so the first load isn't a white flash */
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #f8f3ee;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: #17110d;
+        }
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        position: fixed;
+        inset: 0;
+      }
+      /* Browser focus rings and tap flashes don't belong in an app */
+      input,
+      textarea {
+        outline: none;
+      }
+      * {
+        -webkit-tap-highlight-color: transparent;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Pawket има нужда от JavaScript.</noscript>
+    <div id="root"></div>
+    <script>
+      // iOS 26 bug (WebKit 301108): an installed app with viewport-fit=cover + black-translucent gets a viewport a
+      // status bar's height shorter than the screen while the page is shorter than the screen, leaving a band
+      // under the tab bar. A page at least screen-tall gets the full viewport, so the document is made that tall.
+      // screen.height rather than env(safe-area-inset-top), which iOS reports as 0 while the bug is in effect.
+      // shortcut: portrait only, as the app is; screen.height stays the portrait height in landscape
+      if (navigator.standalone) document.documentElement.style.minHeight = screen.height + 'px';
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+      }
+    </script>
+  </body>
+</html>

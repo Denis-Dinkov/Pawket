@@ -5,6 +5,7 @@ import Sheet from './ui/Sheet';
 import IconBadge from './ui/IconBadge';
 import Money from './ui/Money';
 import Pet from '../pet/Pet';
+import { speciesOf } from '../pet/species';
 import { colors, money, MONTHS, BUCKETS, radius } from '../theme';
 import { yearReview } from '../yearReview';
 import { plural } from '../format';
@@ -33,7 +34,7 @@ export default function YearReviewSheet({ visible, onClose, year, data, pet, sta
   return (
     <Sheet visible={visible} onClose={onClose} maxHeight={0.94}>
       <View style={s.hero}>
-        <Pet expression="ecstatic" stage={stage} {...outfitOf(pet)} size={110} />
+        <Pet species={speciesOf(pet)} expression="ecstatic" stage={stage} {...outfitOf(pet)} size={110} />
         <Text style={s.title} accessibilityRole="header">{t('Твоята {0} с {1}', { 0: year, 1: pet?.name })}</Text>
         <Text style={s.sub}>{t('{0} за годината', { 0: plural(r.count, t('плащане'), t('плащания')) })}</Text>
       </View>

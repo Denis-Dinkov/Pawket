@@ -67,6 +67,7 @@ const taken = new Set();
  */
 export async function takePendingPayments() {
   const none = { payments: [], done: null };
+  if (isWeb()) return takeInboxPayments();
   const dir = pendingFolder();
   if (!dir) return none;
   const files = dir.list().filter((item) => item.uri.endsWith('.json') && typeof item.text === 'function' && !taken.has(item.uri));
@@ -90,6 +91,50 @@ export async function takePendingPayments() {
       }
     });
   return { payments: out.sort((a, b) => a.date.localeCompare(b.date)), done };
+}
+
+// The web version (PWA) has no App Group: the Shortcuts automation POSTs each payment to this install's
+// inbox on the server (server/index.js), and the app reads it from there. The inbox key is a random 128-bit
+// secret made once per install; only whoever holds it can read or add payments, so friends' inboxes never mix.
+const INBOX_KEY = 'pawket:inboxKey';
+const isWeb = () => {
+  try {
+    return require('react-native').Platform.OS === 'web';
+  } catch {
+    return false;
+  }
+};
+
+async function inboxKey() {
+  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+  let key = await AsyncStorage.getItem(INBOX_KEY);
+  if (!/^[a-f0-9]{32}$/.test(key || '')) {
+    key = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    await AsyncStorage.setItem(INBOX_KEY, key);
+  }
+  return key;
+}
+
+// The address the Shortcuts automation sends payments to (shown in the Apple Pay guide), or null off the web
+export async function paymentInboxUrl() {
+  if (!isWeb()) return null;
+  return `${window.location.origin}/api/pay/${await inboxKey()}`;
+}
+
+async function takeInboxPayments() {
+  const none = { payments: [], done: null };
+  const url = await paymentInboxUrl();
+  // A failed request (offline, local dev without the server) leaves the payments waiting on the server
+  const res = await fetch(url, { cache: 'no-store' }).catch(() => null);
+  if (!res?.ok) return none;
+  const raw = (await res.json().catch(() => null))?.payments || [];
+  const fresh = raw.filter((p) => !taken.has(p.id));
+  if (!fresh.length) return none;
+  fresh.forEach((p) => taken.add(p.id));
+  const ids = fresh.map((p) => p.id);
+  const done = () => fetch(`${url}?ids=${ids.map(encodeURIComponent).join(',')}`, { method: 'DELETE' }).catch(() => {});
+  const payments = fresh.map(toPayment).filter(Boolean);
+  return { payments: payments.sort((a, b) => a.date.localeCompare(b.date)), done };
 }
 
 // Raw file content → payment, or null. Pure, so it can be tested without a phone.
