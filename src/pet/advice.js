@@ -208,7 +208,7 @@ export function getAdvice({ expenses, incomes, incomeEntries, recurring = [], ye
     add(20, {
       id: 'daily-limit', tone: 'tip', icon: 'calendar-outline',
       title: t('Днес харчи до {0}', { 0: money(daily.todayLimit) }),
-      text: t('Остават ти {0} за {1} дни — това прави {2} на ден. Така в края на месеца ще имаш {3} спестени.', { 0: money(daily.morningFree), 1: daysLeft, 2: money(daily.todayLimit), 3: money(daily.savings) }),
+      text: t('Остават ти {0} за {1} дни — около {2} на ден.', { 0: money(daily.morningFree), 1: daysLeft, 2: money(daily.todayLimit) }),
     });
   }
 

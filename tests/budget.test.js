@@ -48,50 +48,45 @@ test('totals by bucket; off-budget and paid-from-goal entries are left out', () 
   assert.equal(ov.remaining, 1000);
 });
 
-test('free to spend keeps the unsaved part of the savings target and the payments still due', () => {
+test('free to spend is simply income minus what was spent and saved, nothing predicted', () => {
   const ov = overview([exp(700, 'rent', 1), exp(100, 'dining', 5), exp(200, 'saving', 6)]);
-  // 20% of 2000 = 400 target, 200 already saved
-  assert.equal(savingsReserve(ov), 200);
+  // Payments still due are ignored: 2000 − 700 − 100 − 200
   const free = freeToSpend(ov, 50);
-  // 2000 − 700 − 100 − 200 saved − 200 still to save − 50 due
-  assert.equal(free.free, 750);
-  assert.equal(free.reserve, 200);
+  assert.equal(free.free, 1000);
+  assert.equal(free.reserve, 0);
   assert.equal(freeToSpend(overview([], 0)), null);
 });
 
 test("today's limit is the morning's free money over the days left, and today's spending comes off it", () => {
   const before = [exp(700, 'rent', 1), exp(100, 'dining', 5)];
   const morning = dailyLimit(overview(before), now);
-  // 2000 − 800 − 400 reserve = 800 over 17 days
-  near(morning.todayLimit, 800 / 17);
-  near(morning.leftToday, 800 / 17);
+  // 2000 − 800 = 1200 over 17 days
+  near(morning.todayLimit, 1200 / 17);
+  near(morning.leftToday, 1200 / 17);
   assert.equal(morning.over, false);
 
   const after = dailyLimit(overview([...before, exp(20, 'groceries', 14)]), now);
-  near(after.todayLimit, 800 / 17);
-  near(after.leftToday, 800 / 17 - 20);
-  near(after.limitTomorrow, 780 / 16);
+  near(after.todayLimit, 1200 / 17);
+  near(after.leftToday, 1200 / 17 - 20);
+  near(after.limitTomorrow, 1180 / 16);
 
   const over = dailyLimit(overview([...before, exp(120, 'shopping', 14)]), now);
   assert.equal(over.over, true);
-  near(over.overToday, 120 - 800 / 17);
+  near(over.overToday, 120 - 1200 / 17);
 });
 
 test('rent paid today lowers the limit without counting as overspending', () => {
   const d = dailyLimit(overview([exp(700, 'rent', 14)]), now);
   assert.equal(d.spentToday, 0);
   assert.equal(d.over, false);
-  near(d.todayLimit, (2000 - 700 - 400) / 17);
+  near(d.todayLimit, (2000 - 700) / 17);
 });
 
-test('spending past the free money eats the savings, never more than the reserve', () => {
-  const d = dailyLimit(overview([exp(1700, 'shopping', 3)]), now);
-  // 300 left of the income, 400 should be kept: 100 of the savings is gone
-  assert.equal(d.eatenSavings, 100);
+test('spending past the income leaves nothing per day and shows how far over', () => {
+  const d = dailyLimit(overview([exp(2300, 'shopping', 3)]), now);
   assert.equal(d.limit, 0);
-  const worse = dailyLimit(overview([exp(2300, 'shopping', 3)]), now);
-  assert.equal(worse.eatenSavings, 400);
-  assert.equal(worse.overIncome, 300);
+  assert.equal(d.eatenSavings, 0);
+  assert.equal(d.overIncome, 300);
 });
 
 test('no limit outside the current month or without income', () => {

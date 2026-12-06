@@ -185,16 +185,16 @@ export function spendRoom(ov) {
 }
 
 /**
- * The app's main number: what's still free to spend this month. That's what's left of the income (spendRoom),
- * minus the recurring payments still due, minus the savings still to be put aside (savingsReserve), so it's
- * exactly the money the daily limit spreads over the days left. Negative: spending has reached the savings.
+ * The app's main number: what's left of this month's income after what's been spent and saved (spendRoom),
+ * the same money the daily amount spreads over the days left. Negative: spent more than the income.
  * ratio: the part of the spending budget (the 80%) still free.
  */
 export function freeToSpend(ov, pending = 0) {
   if (!ov.income) return null;
-  const reserve = savingsReserve(ov);
-  const budget = ov.income * (1 - ov.split.savings);
-  const free = spendRoom(ov) - pending - reserve;
+  // Kept simple on purpose: income minus what's actually spent and saved, no guesses about what's still coming
+  const reserve = 0;
+  const budget = ov.income;
+  const free = spendRoom(ov);
   return { free, budget, reserve, ratio: free / budget };
 }
 
@@ -242,9 +242,11 @@ export function dailyLimit(ov, now = new Date(), pendingRecurring = 0) {
   const spentToday = sum(todayNW.filter((e) => e.source !== 'recurring' && !FIXED_CATEGORIES.has(e.categoryId)));
   // All of today's needs and wants: what today took from the savings, whatever it was
   const spentTodayAll = sum(todayNW.filter((e) => e.source !== 'recurring'));
-  const reserve = savingsReserve(ov);
-  // Left of the income now (after the payments still due), and before today's everyday spending
-  const room = spendRoom(ov) - pendingRecurring;
+  // Kept simple on purpose: what's left of the income from the recorded spending, nothing held back or predicted
+  const reserve = 0;
+  pendingRecurring = 0;
+  // Left of the income now, and before today's everyday spending
+  const room = spendRoom(ov);
   const morningRoom = room + spentToday;
   const free = room - reserve;
   const limit = Math.max(0, free) / days;

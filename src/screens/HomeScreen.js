@@ -394,10 +394,7 @@ export default function HomeScreen({ year, month, onMonthChange, onOpenSettings,
                         and the limit sheet has the whole calculation.
                         The chevron sits inside the text, so it follows the last word when the line wraps */}
                     <Text style={s.miniSub} numberOfLines={2}>
-                      {[
-                        t('от {0} доход', { 0: moneyShort(ov.income) }),
-                        free && pending > 0 && t('{0} предстоящи', { 0: moneyShort(pending) }),
-                      ].filter(Boolean).join(' · ')}{' '}
+                      {t('от {0} доход', { 0: moneyShort(ov.income) })}{' '}
                       <Ionicons name="chevron-forward" size={12} color={colors.muted} />
                     </Text>
                   </Touch>
