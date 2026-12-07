@@ -832,4 +832,6 @@ export default {
   "Остатък от месеца": "Month's leftover",
   "Остатък от {0}": "Left over from {0}",
   "Остатъкът от {0} ({1}) отиде в спестяванията 🐷": "What was left of {0} ({1}) went into savings 🐷",
+  "Без цел": "No goal",
+  "Отива в „{0}“: {1} от {2}.": "Goes into “{0}”: {1} of {2}.",
 };

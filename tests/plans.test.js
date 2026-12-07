@@ -130,3 +130,8 @@ test("a closed month's leftover goes into savings once, and follows later edits"
   const over = syncLeftovers({ ...base, expenses: [{ ...spent[0], amount: 2500 }, spent[1], spent[2]], leftovers: {} }, dec);
   assert.equal(over.moved.length, 0);
 });
+
+test('a monthly deposit into a goal keeps filling it', () => {
+  const r = rule({ categoryId: 'saving', amount: 200, goalId: 'em', lastKey: '2026-10' });
+  assert.equal(dueRecurring([r], now).expenses[0].goalId, 'em');
+});

@@ -46,6 +46,7 @@ export function dueRecurring(rules = [], now = new Date()) {
         date: date.toISOString(),
         source: 'recurring',
         recurringId: rule.id,
+        ...(rule.goalId && { goalId: rule.goalId }),
       });
       key = next;
       next = nextKey(key);

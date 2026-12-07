@@ -545,6 +545,8 @@ export function StoreProvider({ children }) {
               day: date.getDate(),
               lastKey: monthKey(date.getFullYear(), date.getMonth()),
               paused: false,
+              // A monthly deposit into a goal keeps filling that goal
+              ...(expense.goalId && { goalId: expense.goalId }),
             };
             expense.recurringId = rule.id;
             recurring = [...recurring, rule];

@@ -111,6 +111,17 @@ export default function AddScreen({ onDone, prefill = {} }) {
   const categoryId = picked || (rememberedOk ? remembered : merchant.trim() ? guessCategory(merchant) : null);
   const value = parseFloat(amount.replace(',', '.'));
   const valid = value > 0 && (isIncome || !!categoryId);
+  // Money put into savings can fill a goal: the emergency fund by default while it isn't full,
+  // another goal or none when picked (goalChoice undefined = the default)
+  const canFillGoal = !isIncome && !fromGoal && !editing?.fromGoalId && categoryById(categoryId)?.bucket === 'savings';
+  const openGoals = useMemo(
+    () => goals.filter((g) => g.id === editing?.goalId || !goalProgress(g, expenses).done),
+    [goals, expenses, editing?.goalId]
+  );
+  const [goalChoice, setGoalChoice] = useState(editing ? editing.goalId || null : undefined);
+  const autoGoalId = openGoals.find((g) => g.kind === 'emergency')?.id || null;
+  const goalId = canFillGoal ? (goalChoice === undefined ? autoGoalId : goalChoice) : null;
+  const fillGoal = goalId ? goals.find((g) => g.id === goalId) : null;
   const now = new Date();
   const baseIncome = getIncome(incomes, now.getFullYear(), now.getMonth());
 
@@ -147,7 +158,14 @@ export default function AddScreen({ onDone, prefill = {} }) {
           // The goal is empty: the whole payment is ordinary spending
           updateExpense(editing.id, { ...common, categoryId, merchant, fromGoalId: undefined, source: 'manual' });
         } else {
-          updateExpense(editing.id, { ...common, amount: fund, categoryId, merchant, offBudget: (offBudget && !editing.fromGoalId) || undefined });
+          updateExpense(editing.id, {
+            ...common,
+            amount: fund,
+            categoryId,
+            merchant,
+            offBudget: (offBudget && !editing.fromGoalId) || undefined,
+            ...(!editing.fromGoalId && { goalId: goalId || undefined }),
+          });
           if (rest > 0) addExpense({ ...common, amount: rest, categoryId, merchant: merchant.trim(), source: 'manual' });
         }
       } else if (editingIncome) {
@@ -167,11 +185,18 @@ export default function AddScreen({ onDone, prefill = {} }) {
             ...common,
             categoryId,
             merchant: merchant.trim(),
-            source: prefill.source || 'manual',
+            source: prefill.source || (fillGoal ? 'goal' : 'manual'),
             ...(offBudget && { offBudget: true }),
+            ...(fillGoal && { goalId: fillGoal.id }),
           },
           { repeat: repeat && !offBudget }
         );
+        if (fillGoal) {
+          const before = goalProgress(fillGoal, expenses);
+          if (!before.done && before.saved + common.amount >= fillGoal.target) {
+            setTimeout(() => showToast({ text: t('Целта „{0}“ е постигната', { 0: fillGoal.name }), icon: 'trophy', celebrate: true }), 500);
+          }
+        }
         if (prefill.wishId) resolveWish(prefill.wishId, 'bought');
       }
     };
@@ -415,6 +440,22 @@ export default function AddScreen({ onDone, prefill = {} }) {
               : t('Плаща се от „{0}“ и не намалява бюджета за месеца.', { 0: payGoal.name })}
           </Text>
         )}
+        {canFillGoal && openGoals.length > 0 && (
+          <View style={s.goalRow}>
+            <Text style={s.goalLabel}>{t('Към цел')}</Text>
+            <View style={s.goalChips}>
+              {openGoals.map((g) => (
+                <Pill key={g.id} small haptic="select" icon={g.icon} label={g.name} variant={goalId === g.id ? 'active' : 'outline'} onPress={() => setGoalChoice(g.id)} />
+              ))}
+              <Pill small haptic="select" label={t('Без цел')} variant={!goalId ? 'active' : 'outline'} onPress={() => setGoalChoice(null)} />
+            </View>
+            {fillGoal && (
+              <Text style={[s.incomeHint, { marginTop: 4 }]}>
+                {t('Отива в „{0}“: {1} от {2}.', { 0: fillGoal.name, 1: money(goalSaved(fillGoal, expenses) - (editing?.goalId === fillGoal.id ? editing.amount : 0) + (value > 0 ? value : 0)), 2: money(fillGoal.target) })}
+              </Text>
+            )}
+          </View>
+        )}
         {/* Rare options: folded away, so the usual path is amount → category → save */}
         {!isIncome && !fromGoal && !editing?.fromGoalId && (
           moreOpen ? (
@@ -543,6 +584,9 @@ const s = themed((c) => ({
   sep: { borderTopWidth: 1, borderColor: c.faint },
   input: { flex: 1, minWidth: 0, paddingVertical: 12, fontSize: 15, color: c.text },
   incomeHint: { color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 12, marginHorizontal: 4 },
+  goalRow: { marginTop: 16, gap: 8 },
+  goalLabel: { color: c.muted, fontSize: 13, fontWeight: '700', marginHorizontal: 4 },
+  goalChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   bucketRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   bucketLabel: { color: c.muted, fontSize: 13, fontWeight: '700' },
