@@ -2,7 +2,7 @@
   "expo": {
     "name": "Pawket",
     "slug": "pawket",
-    "version": "1.0.19",
+    "version": "1.0.20",
     "scheme": "pawket",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",

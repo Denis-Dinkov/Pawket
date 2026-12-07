@@ -48,7 +48,7 @@ export function quickCategories(expenses = [], now = new Date()) {
   const since = now.getTime() - 60 * 86400000;
   const counts = {};
   for (const e of expenses) {
-    if (e.goalId || e.source === 'recurring' || new Date(e.date).getTime() < since) continue;
+    if (e.goalId || e.source === 'recurring' || e.source === 'leftover' || new Date(e.date).getTime() < since) continue;
     counts[e.categoryId] = (counts[e.categoryId] || 0) + 1;
   }
   const ranked = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
@@ -124,16 +124,17 @@ export function widgetProps({ expenses = [], incomes = {}, incomeEntries = [], r
           : t('{0} за днес', { 0: limitMoney(daily.leftToday) })
       : t('Задай доход в приложението'),
     todayOver: daily && (daily.eatenSavings > 0 || daily.over) ? 1 : 0,
-    needsPct: share('needs', 50),
-    wantsPct: share('wants', 30),
-    savingsPct: share('savings', 20),
+    // The user's own split, not a fixed 50/30/20
+    needsPct: share('needs', Math.round(ov.split.needs * 100)),
+    wantsPct: share('wants', Math.round(ov.split.wants * 100)),
+    savingsPct: share('savings', Math.round(ov.split.savings * 100)),
     needs: I ? clamp01(ov.byBucket.needs / (ov.split.needs * I || 1)) : 0,
     wants: I ? clamp01(ov.byBucket.wants / (ov.split.wants * I || 1)) : 0,
     savings: I ? clamp01(ov.byBucket.savings / (ov.split.savings * I || 1)) : 0,
     tip: tip ? tip.title : '',
     nextPayment: next ? t('{0} · {1} · {2}', { 0: payeeOf(next.rule), 1: moneyShort(next.rule.amount), 2: whenLabel(next.date, now) }) : '',
     ...quickProps(quickCategories(expenses, now)),
-    ...liveBudgetProps(ov, daily, now),
+    ...liveBudgetProps(ov, daily, now, free),
   };
 }
 
@@ -144,7 +145,7 @@ export function widgetProps({ expenses = [], incomes = {}, incomeEntries = [], r
  * and recomputes the texts with dailyLimit's formula.
  * Only entries in the current month carry them: a payment never changes next month's numbers.
  */
-function liveBudgetProps(ov, daily, now) {
+function liveBudgetProps(ov, daily, now, free) {
   // The "pick a category" Live Activity and notification, for a payment from a shop Pawket can't place
   const pick = {
     tplPickTitle: t('Избери категория'),
@@ -160,7 +161,8 @@ function liveBudgetProps(ov, daily, now) {
     budRoom: daily.free + daily.reserve,
     budSpentToday: daily.spentToday,
     budReserve: daily.reserve,
-    budBudget: ov.income * (1 - ov.split.savings),
+    // The spending budget as Home has it: the income without the savings goal
+    budBudget: free ? free.budget : ov.income,
     budDays: daily.days,
     fmtEn: euroFirst() ? 1 : 0,
     lblFree: t('Свободни'),

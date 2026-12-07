@@ -16,7 +16,8 @@ import { t } from '../i18n';
 // Income for the month: the monthly income setting + recorded income entries
 export default function IncomeSheet({ visible, onClose, info, year, month, onAdd, onEdit, onDelete }) {
   if (!info) return null;
-  const replaced = info.salary > info.base;
+  // A recorded salary replaces the setting whatever its size (see monthIncome)
+  const replaced = info.salary > 0;
   return (
     <Sheet visible={visible} onClose={onClose}>
       <Text style={s.title}>

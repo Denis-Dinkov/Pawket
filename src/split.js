@@ -24,6 +24,16 @@ export function splitFor(year, month) {
 
 export const currentSplit = (now = new Date()) => splitFor(now.getFullYear(), now.getMonth());
 
+// The amount the user wants to save each month (settings.savingsAmount), or null for the split's percent of income.
+// Pushed in by store.js like the splits.
+let savingsAmount = null;
+export const setSavingsAmount = (v) => {
+  savingsAmount = v > 0 ? v : null;
+};
+export const savingsAmountSet = () => savingsAmount != null;
+// What to save this month: the user's own amount, otherwise the split's share of the income
+export const savingsGoalFor = (income, split = DEFAULT_SPLIT) => savingsAmount ?? split.savings * income;
+
 // Fractions → whole percents: { needs: 50, wants: 30, savings: 20 }
 export const splitPercents = (s = currentSplit()) => ({
   needs: Math.round(s.needs * 100),

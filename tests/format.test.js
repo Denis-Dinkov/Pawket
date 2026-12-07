@@ -69,3 +69,11 @@ test('one outlier day does not flatten the chart', () => {
   assert.equal(chartScale([60, 40, 20]), 60);
   assert.equal(chartScale([0, 0]), 1);
 });
+
+test('a pasted amount with thousands separators keeps its size', () => {
+  setLang('bg');
+  assert.equal(cleanAmountInput('1.234,50'), '1234,50');
+  assert.equal(cleanAmountInput('1,234,567'), '1234567');
+  // Typing a second comma by mistake doesn't turn 1,5 into 15
+  assert.equal(cleanAmountInput('1,5,'), '1,5');
+});

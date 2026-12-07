@@ -69,3 +69,25 @@ test('the category picked for a shop is found under its other names', () => {
   assert.equal(rememberedCategory(merchants, 'Kaufland'), undefined);
   assert.equal(sameMerchant('Cafe Rio', 'Cafe Mio'), false);
 });
+
+test('leva are converted at the fixed rate; dollars and pounds are flagged for a check', () => {
+  const { euroAmount } = require('../src/deeplink');
+  assert.deepEqual(euroAmount('100 лв.'), { amount: 51.13 });
+  assert.deepEqual(euroAmount('€12,50'), { amount: 12.5 });
+  assert.deepEqual(euroAmount('$8.99').foreign, { amount: 8.99, currency: 'USD' });
+  assert.equal(toPayment({ id: 'a', amount: 'BGN 19,56', date: '2026-11-14T10:00:00Z' }).amount, 10);
+  assert.deepEqual(toPayment({ id: 'b', amount: '£5', date: '2026-11-14T10:00:00Z' }).foreign, { amount: 5, currency: 'GBP' });
+  assert.equal(bankPayment({ title: 'Tesco', text: 'You spent £4.00 · EUR balance: €142.43' }).foreign.currency, 'GBP');
+});
+
+test('dollars and pounds are converted at the day rate, or noted for a check offline', async () => {
+  const { convertForeign } = require('../src/deeplink');
+  const list = [{ amount: 11, foreign: { amount: 11, currency: 'USD' } }, { amount: 3 }];
+  const online = await convertForeign(list, async () => ({ USD: 1.1 }));
+  assert.equal(online[0].amount, 10);
+  assert.ok(online[0].note.includes('11 USD'));
+  assert.equal(online[1], list[1]);
+  const offline = await convertForeign(list, async () => null);
+  assert.equal(offline[0].amount, 11);
+  assert.ok(offline[0].note.includes('11 USD'));
+});

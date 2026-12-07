@@ -26,6 +26,7 @@ export const SOURCES = {
   recurring: { get label() { return t('Повтарящо се'); }, icon: 'repeat' },
   goal: { get label() { return t('Към цел'); }, icon: 'flag-outline' },
   fund: { get label() { return t('От спестявания'); }, icon: 'wallet-outline' },
+  leftover: { get label() { return t('Остатък от месеца'); }, icon: 'arrow-down-circle-outline' },
 };
 
 // 1-во, 2-ро, 4-то, 7-мо, 11-то, 21-во число; in English 1st, 2nd, 3rd, 4th, 11th, 21st
@@ -46,7 +47,10 @@ export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Amount field: digits only, one decimal separator (the language's: comma or point) and at most 2 digits after it
 export function cleanAmountInput(text) {
   const sep = decimalSep();
-  const s = text.replace(/[^0-9.,]/g, '').replace(/[.,]/g, ',');
+  const raw = text.replace(/[^0-9.,]/g, '');
+  // A pasted "1.234,50" or "1,234,567": separators before a group of three digits are thousands, not decimals
+  const grouped = (raw.match(/[.,]/g) || []).length > 1 && /^\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?$/.test(raw);
+  const s = (grouped ? raw.replace(/[.,](?=\d{3}(?:[.,]|$))/g, '') : raw).replace(/[.,]/g, ',');
   const [int, ...rest] = s.split(',');
   return rest.length ? `${int}${sep}${rest.join('').slice(0, 2)}` : int;
 }

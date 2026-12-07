@@ -4,7 +4,7 @@ import { Text, TextInput } from '../components/ui/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
-import { currentSplit } from '../split';
+import { currentSplit, savingsAmountSet, savingsGoalFor } from '../split';
 import { guessCategory, rememberedCategory } from '../categoryGuess';
 import { colors, getCategories, BUCKETS, categoryById, INCOME_KINDS, money, radius, tint, decimalSep, euroFirst } from '../theme';
 import { getIncome } from '../budget';
@@ -99,6 +99,11 @@ export default function AddScreen({ onDone, prefill = {} }) {
   const isIncome = mode === 'income';
   // A payment out of a goal or sinking fund: its money was already counted as savings
   const fromGoal = !isIncome && prefill.fromGoalId ? goals.find((g) => g.id === prefill.fromGoalId) : null;
+  // A payment from a goal being edited: its own amount is back in the goal while it's edited
+  const editGoal = editing?.fromGoalId ? goals.find((g) => g.id === editing.fromGoalId) : null;
+  const payGoal = fromGoal || editGoal;
+  // A goal pays only what it holds: the rest of a bigger payment comes out of this month's money
+  const inGoal = payGoal ? Math.max(0, goalSaved(payGoal, expenses) + (editGoal ? editing.amount : 0)) : 0;
   // Also finds the shop under a slightly different name (branch number, city) — see rememberedCategory
   const remembered = rememberedCategory(merchants, merchant);
   const rememberedOk = remembered && categoryById(remembered) && !categoryById(remembered).archived;
@@ -136,23 +141,36 @@ export default function AddScreen({ onDone, prefill = {} }) {
     // animation on its own. The flying amount waits 350 ms anyway, so nothing visible is delayed.
     const write = () => {
       if (editing) {
-        updateExpense(editing.id, { ...common, categoryId, merchant, offBudget: (offBudget && !editing.fromGoalId) || undefined });
+        const fund = editGoal ? Math.min(common.amount, inGoal) : common.amount;
+        const rest = Math.round((common.amount - fund) * 100) / 100;
+        if (editGoal && fund <= 0) {
+          // The goal is empty: the whole payment is ordinary spending
+          updateExpense(editing.id, { ...common, categoryId, merchant, fromGoalId: undefined, source: 'manual' });
+        } else {
+          updateExpense(editing.id, { ...common, amount: fund, categoryId, merchant, offBudget: (offBudget && !editing.fromGoalId) || undefined });
+          if (rest > 0) addExpense({ ...common, amount: rest, categoryId, merchant: merchant.trim(), source: 'manual' });
+        }
       } else if (editingIncome) {
         updateIncome(editingIncome.id, { ...common, kind });
       } else if (isIncome) {
         addIncome({ ...common, kind });
         if (kind === 'salary') payYourselfFirst(common.amount);
+      } else if (fromGoal) {
+        const fromFund = Math.min(common.amount, inGoal);
+        const rest = Math.round((common.amount - fromFund) * 100) / 100;
+        const base = { ...common, categoryId, merchant: merchant.trim() };
+        if (fromFund > 0) addExpense({ ...base, amount: fromFund, source: 'fund', fromGoalId: fromGoal.id });
+        if (rest > 0) addExpense({ ...base, amount: rest, source: prefill.source || 'manual' });
       } else {
         addExpense(
           {
             ...common,
             categoryId,
             merchant: merchant.trim(),
-            source: fromGoal ? 'fund' : prefill.source || 'manual',
-            ...(fromGoal && { fromGoalId: fromGoal.id }),
-            ...(offBudget && !fromGoal && { offBudget: true }),
+            source: prefill.source || 'manual',
+            ...(offBudget && { offBudget: true }),
           },
-          { repeat: repeat && !fromGoal && !offBudget }
+          { repeat: repeat && !offBudget }
         );
         if (prefill.wishId) resolveWish(prefill.wishId, 'bought');
       }
@@ -166,7 +184,8 @@ export default function AddScreen({ onDone, prefill = {} }) {
   const payYourselfFirst = (salary) => {
     const open = goals.filter((g) => !goalProgress(g, expenses).done);
     const goal = open.find((g) => g.kind === 'emergency') || open[0];
-    const part = Math.round(salary * currentSplit().savings);
+    // The user's own monthly savings amount when set, otherwise the split's share of this salary
+    const part = Math.round(savingsAmountSet() ? savingsGoalFor(salary) : salary * currentSplit().savings);
     if (!goal) {
       setTimeout(() => showToast({ text: t('Заплатата е записана. Създай цел в „Планове“ и заделяй {s}% ({0}) веднага.', { 0: money(part) }), icon: 'flag-outline' }), 500);
       return;
@@ -239,7 +258,7 @@ export default function AddScreen({ onDone, prefill = {} }) {
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         {fromGoal && (
-          <Pill small variant="soft" icon="wallet-outline" label={t('От „{0}“ · {1}', { 0: fromGoal.name, 1: money(goalSaved(fromGoal, expenses)) })} style={{ alignSelf: 'center', marginBottom: 8 }} />
+          <Pill small variant="soft" icon="wallet-outline" label={t('От „{0}“ · {1}', { 0: fromGoal.name, 1: money(inGoal) })} style={{ alignSelf: 'center', marginBottom: 8 }} />
         )}
         {prefill.source === 'applepay' && !isIncome && !editing && (
           <Pill small variant="ink" icon="logo-apple" label={t('Плащане с Apple Pay')} style={{ alignSelf: 'center', marginBottom: 8 }} />
@@ -389,8 +408,12 @@ export default function AddScreen({ onDone, prefill = {} }) {
             />
           </View>
         </View>
-        {fromGoal && (
-          <Text style={s.incomeHint}>{t('Плаща се от „{0}“ и не намалява бюджета за месеца.', { 0: fromGoal.name })}</Text>
+        {payGoal && (
+          <Text style={s.incomeHint}>
+            {value > inGoal
+              ? t('В „{0}“ има {1}. Те се плащат от там, а останалите {2} влизат в бюджета за месеца.', { 0: payGoal.name, 1: money(inGoal), 2: money(value - inGoal) })
+              : t('Плаща се от „{0}“ и не намалява бюджета за месеца.', { 0: payGoal.name })}
+          </Text>
         )}
         {/* Rare options: folded away, so the usual path is amount → category → save */}
         {!isIncome && !fromGoal && !editing?.fromGoalId && (

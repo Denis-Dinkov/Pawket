@@ -6,7 +6,7 @@ import { Text, TextInput } from '../components/ui/AppText';
 import { useStore } from '../store';
 import { colors, money, pct, radius, categoryById, BUCKETS, MONTHS, currentColorScheme, monthLower, decimalSep, euroFirst } from '../theme';
 import { cleanAmountInput, dayLabel, dayOrdinal, amountText, parseAmount } from '../format';
-import { goalProgress, monthlyNeeded, upcomingPayments, GOAL_ICONS, averageNeeds, wishHoursLeft, FUND_PRESETS } from '../plans';
+import { goalProgress, monthlyNeeded, upcomingPayments, GOAL_ICONS, emergencyNeeds, emergencyTarget, emergencyCover, EMERGENCY_COVER, EMERGENCY_COVERS, wishHoursLeft, FUND_PRESETS } from '../plans';
 import Appear from '../components/ui/Appear';
 import GradientHero from '../components/ui/GradientHero';
 import Card from '../components/ui/Card';
@@ -18,8 +18,6 @@ import Bar from '../components/Bar';
 import Segmented from '../components/ui/Segmented';
 import { themed } from '../themed';
 import { t } from '../i18n';
-import { monthIncome } from '../budget';
-import { currentSplit } from '../split';
 
 function AmountField({ value, onChange, label, autoFocus }) {
   return (
@@ -54,13 +52,13 @@ function GoalSheet({ goal, visible, onClose, onSave, onDelete, needs = 0, preset
   const [name, setName] = useState(goal?.name || preset?.name || '');
   const [icon, setIcon] = useState(goal?.icon || preset?.icon || GOAL_ICONS[0]);
   const [target, setTarget] = useState(amountText(goal?.target || preset?.target));
-  const [cover, setCover] = useState(3); // months of needs for the emergency fund
+  const [cover, setCover] = useState(() => (goal?.kind === 'emergency' ? emergencyCover(goal, needs) : EMERGENCY_COVER)); // months of needs
   const pickKind = (k) => {
     setKind(k);
     if (k === 'emergency') {
       setName(t('Авариен фонд'));
       setIcon('umbrella');
-      setTarget(amountText(Math.ceil((needs * cover) / 10) * 10));
+      setTarget(amountText(emergencyTarget(needs, cover)));
     }
     if (k === 'fund' && months === 0) setMonths(12);
   };
@@ -81,7 +79,7 @@ function GoalSheet({ goal, visible, onClose, onSave, onDelete, needs = 0, preset
   const kindHint = {
     goal: t('Нещо, за което спестяваш: ваканция, телефон, курс.'),
     fund: t('Годишен разход, който винаги изненадва. Делиш го на месеци и плащаш от касичката, когато дойде.'),
-    emergency: needs > 0 ? t('Резерв за {0} месеца нужди. Средно харчиш {1} на месец за нужди.', { 0: cover, 1: money(Math.round(needs)) }) : t('Резерв за 3 до 6 месеца нужди.'),
+    emergency: needs > 0 ? t('Резерв за {0} месеца нужди. Средно харчиш {1} на месец за нужди, затова целта е {2} и се обновява сама.', { 0: cover, 1: money(Math.round(needs)), 2: money(emergencyTarget(needs, cover)) }) : t('Резерв за 3 до 6 месеца нужди.'),
   }[kind];
   const deadline = months ? new Date(new Date().getFullYear(), new Date().getMonth() + months, 1) : null;
 
@@ -94,7 +92,7 @@ function GoalSheet({ goal, visible, onClose, onSave, onDelete, needs = 0, preset
           haptic="success"
           disabled={!valid}
           style={[s.primaryBtn, !valid && { opacity: 0.4 }]}
-          onPress={() => onSave({ name, icon, kind: kind === 'goal' ? null : kind, target: parseAmount(target), deadline: goal && !monthsPicked ? goal.deadline || null : deadline?.toISOString() || null })}
+          onPress={() => onSave({ name, icon, kind: kind === 'goal' ? null : kind, cover: kind === 'emergency' ? cover : undefined, target: parseAmount(target), deadline: goal && !monthsPicked ? goal.deadline || null : deadline?.toISOString() || null })}
         >
           <Text style={s.primaryBtnText}>{goal ? t('Запази') : t('Създай цел')}</Text>
         </Touch>
@@ -103,9 +101,9 @@ function GoalSheet({ goal, visible, onClose, onSave, onDelete, needs = 0, preset
       <Text style={s.sheetTitle}>{goal ? t('Редакция') : t('Ново спестяване')}</Text>
       {!goal && <Segmented options={KINDS} value={kind} onChange={pickKind} />}
       <Text style={[s.hint, { marginTop: 8 }]}>{kindHint}</Text>
-      {kind === 'emergency' && !goal && (
+      {kind === 'emergency' && needs > 0 && (
         <View style={[s.chipRow, { marginTop: 8 }]}>
-          {[3, 6].map((m) => (
+          {EMERGENCY_COVERS.map((m) => (
             <Pill
               key={m}
               small
@@ -114,7 +112,7 @@ function GoalSheet({ goal, visible, onClose, onSave, onDelete, needs = 0, preset
               variant={cover === m ? 'active' : 'outline'}
               onPress={() => {
                 setCover(m);
-                setTarget(amountText(Math.ceil((needs * m) / 10) * 10));
+                setTarget(amountText(emergencyTarget(needs, m)));
               }}
             />
           ))}
@@ -140,8 +138,13 @@ function GoalSheet({ goal, visible, onClose, onSave, onDelete, needs = 0, preset
       )}
       <Text style={s.label}>{kind === 'fund' ? t('За какво е касичката?') : t('За какво спестяваш?')}</Text>
       <TextInput value={name} onChangeText={setName} placeholder={t('напр. Ваканция')} placeholderTextColor={colors.muted} style={s.textInput} maxLength={30} />
-      <Text style={s.label}>{kind === 'fund' ? t('Колко струва годишно?') : t('Сума')}</Text>
-      <AmountField value={target} onChange={setTarget} label={t('Целева сума в евро')} />
+      {/* The emergency fund's amount comes from the months picked above and follows the spending */}
+      {!(kind === 'emergency' && needs > 0) && (
+        <>
+          <Text style={s.label}>{kind === 'fund' ? t('Колко струва годишно?') : t('Сума')}</Text>
+          <AmountField value={target} onChange={setTarget} label={t('Целева сума в евро')} />
+        </>
+      )}
       <Text style={s.label}>{t('Срок')}</Text>
       <View style={s.chipRow}>
         {(kind === 'fund' ? [3, 6, 9, 12] : [0, 3, 6, 12]).map((m) => (
@@ -307,11 +310,7 @@ export default function PlansScreen({ onAdd }) {
   const [wishOpen, setWishOpen] = useState(false);
   const now = new Date();
   // Without earlier months the planned needs budget is the base, not the few expenses logged so far
-  const needs = useMemo(() => {
-    const d = new Date();
-    const planned = monthIncome({ incomes, incomeEntries }, d.getFullYear(), d.getMonth()).total * currentSplit(d).needs;
-    return averageNeeds(expenses, d, 3, planned);
-  }, [expenses, incomes, incomeEntries]);
+  const needs = useMemo(() => emergencyNeeds({ expenses, incomes, incomeEntries }), [expenses, incomes, incomeEntries]);
   const openWishes = useMemo(() => wishes.filter((w) => !w.decision), [wishes]);
   const hasEmergency = goals.some((g) => g.kind === 'emergency');
   const [goalEdit, setGoalEdit] = useState(null); // goal | 'new' | null
@@ -385,7 +384,7 @@ export default function PlansScreen({ onAdd }) {
               <IconBadge icon="umbrella" color={colors.needs} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={s.goalName}>{t('Създай авариен фонд')}</Text>
-                <Text style={s.hint}>{t('3 месеца нужди ≈ {0}', { 0: money(Math.ceil((needs * 3) / 10) * 10) })}</Text>
+                <Text style={s.hint}>{t('{0} месеца нужди ≈ {1}', { 0: EMERGENCY_COVER, 1: money(emergencyTarget(needs)) })}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.muted} />
             </Card>
@@ -511,7 +510,7 @@ export default function PlansScreen({ onAdd }) {
       <GoalSheet
         key={`goal-${goalEdit === 'new' ? 'new' : goalEdit?.preset ? 'preset' : goalEdit?.id || 'closed'}`}
         goal={goalEdit && goalEdit !== 'new' && !goalEdit.preset ? goalEdit : null}
-        preset={goalEdit?.preset ? { ...goalEdit.preset, name: t('Авариен фонд'), icon: 'umbrella', target: Math.ceil((needs * 3) / 10) * 10 } : null}
+        preset={goalEdit?.preset ? { ...goalEdit.preset, name: t('Авариен фонд'), icon: 'umbrella', target: emergencyTarget(needs) } : null}
         needs={needs}
         saved={goalEdit && goalEdit !== 'new' && !goalEdit.preset ? goalProgress(goalEdit, expenses).saved : 0}
         visible={!!goalEdit}

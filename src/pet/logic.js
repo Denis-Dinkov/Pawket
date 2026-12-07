@@ -117,7 +117,7 @@ export function evaluateClosedMonths({ expenses, incomes, incomeEntries, pet, no
       const list = filterMonth(expenses, year, month);
       const income = monthIncome({ incomes, incomeEntries }, year, month).total;
       // Only entries the user actually made count towards the minimum: not automatic payments or money from elsewhere
-      const made = list.filter((e) => countsInBudget(e) && e.source !== 'recurring').length;
+      const made = list.filter((e) => countsInBudget(e) && e.source !== 'recurring' && e.source !== 'leftover').length;
       const score =
         income && made >= MIN_EXPENSES_FOR_BONUS
           ? budgetScore({ income, byBucket: summarize(list).byBucket, dayFrac: 1, split: splitFor(year, month) })

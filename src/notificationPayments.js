@@ -2,7 +2,7 @@
 // iPhone's "Запиши от известие" and "Запиши от Revolut" actions. The native side (modules/pawket-payments)
 // only keeps the raw notifications; here they become payments, with the same rules as on the iPhone
 // (plugins/RecordPaymentIntent.swift). Pure logic, no RN imports, so it is tested directly.
-import { parseAmount } from './deeplink';
+import { parseAmount, euroAmount, inEuro, currencyOf } from './deeplink';
 
 // Keep in sync with PAYMENT_APPS in PaymentListenerService.kt
 export const SOURCES = {
@@ -57,7 +57,7 @@ export function walletPayment({ title, text, sub }) {
   const only = all.find((l) => ONLY_MONEY.test(l) && MONEY.test(l));
   const withMoney = only || all.find((l) => MONEY.test(l));
   if (!withMoney) return null;
-  const amount = parseAmount((only || withMoney).match(MONEY)?.[0] ?? only);
+  const { amount, foreign } = euroAmount((only || withMoney).match(MONEY)?.[0] ?? only);
   if (!(amount > 0)) return null;
   const t = (title || '').trim();
   let merchant = '';
@@ -67,7 +67,7 @@ export function walletPayment({ title, text, sub }) {
     const rest = all.find((l) => l !== withMoney && !MONEY.test(l) && !NOT_A_SHOP.test(l));
     merchant = shopName(rest);
   }
-  return { amount, merchant };
+  return { amount, merchant, ...(foreign && { foreign }) };
 }
 
 /**
@@ -84,12 +84,14 @@ export function bankPayment({ title, text, sub }) {
   if (!starts.length) return null;
   const rest = all.slice(Math.min(...starts));
   const m = rest.match(new RegExp(NUMBER));
-  const amount = m ? parseAmount(m[0]) : NaN;
+  // The currency is the sign right next to the number ("You spent $4.86"), not the balance further on
+  const near = m ? rest.slice(Math.max(0, m.index - 4), m.index + m[0].length + 4) : '';
+  const { amount, foreign } = inEuro(m ? parseAmount(m[0]) : NaN, currencyOf(near));
   if (!(amount > 0)) return null;
   const t = (title || '').trim();
   let merchant = t && !MONEY.test(t) && !NOT_A_SHOP.test(t) && !SPEND.some((w) => lower(t).includes(w)) ? shopName(t) : '';
   if (!merchant) merchant = shopAfterAt(lines(title, sub, text));
-  return { amount, merchant };
+  return { amount, merchant, ...(foreign && { foreign }) };
 }
 
 /** A kept notification ({ app, title, text, sub, time }) → a report { amount, merchant, source, date }, or null */
@@ -144,6 +146,7 @@ export function groupReports(reports, existing, sameMerchant) {
       date: r.date,
       maybeDuplicate: candidates.length > 0,
       autoSources: [r.source],
+      ...(r.foreign && { foreign: r.foreign }),
     };
     payments.push(payment);
     groups.push({ amount: r.amount, merchant: r.merchant, time, sources: payment.autoSources, payment });

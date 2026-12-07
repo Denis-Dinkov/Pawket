@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { widgetProps } from '../widgetData';
 import { setCustomCategories } from '../../theme';
 import { setLang, resolveLang } from '../../i18n';
+import { setSplits, setSavingsAmount } from '../../split';
 import BudgetWidgetAndroid from './BudgetWidgetAndroid';
 
 // The store's save key (store.js KEY). Not imported: store.js pulls in the whole app, and this runs headless.
@@ -15,6 +16,9 @@ async function loadProps() {
     const data = JSON.parse((await AsyncStorage.getItem(KEY)) || 'null') || {};
     setLang(resolveLang(data.settings?.language));
     setCustomCategories(data.categories || []);
+    // The user's own split and savings goal, as in the app (store.js)
+    setSplits(data.splits);
+    setSavingsAmount(data.settings?.savingsAmount);
     return widgetProps(data, new Date());
   } catch {
     return widgetProps({}, new Date());

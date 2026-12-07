@@ -195,7 +195,7 @@ function Main() {
       if (session) onSessionEnd();
     }
   }, [ready, session, onSessionEnd]);
-  const refreshWidget = useWidgetSync({ ready, expenses, incomes, incomeEntries, recurring, categories, pet });
+  const refreshWidget = useWidgetSync({ ready, expenses, incomes, incomeEntries, recurring, categories, pet, savingsAmount: settings.savingsAmount });
   // New dog pictures (stage or outfit changed): refresh the widget and the Dynamic Island with them
   const [snapshotTick, setSnapshotTick] = useState(0);
   const onSnapshots = useCallback(() => {
@@ -226,7 +226,7 @@ function Main() {
       SYNC_DELAY
     );
     return () => clearTimeout(timer);
-  }, [ready, pet, expenses, incomes, incomeEntries, recurring, session, settings.liveActivity, snapshotTick, activeTick]);
+  }, [ready, pet, expenses, incomes, incomeEntries, recurring, session, settings.liveActivity, settings.savingsAmount, snapshotTick, activeTick]);
 
   // The first time a day's spending eats into the savings (the 20% the daily limit keeps), say so right away:
   // a notification, or a toast when notifications aren't allowed. Once a day; the Dynamic Island keeps the amount current.
@@ -250,7 +250,7 @@ function Main() {
       }
     }, SYNC_DELAY);
     return () => clearTimeout(timer);
-  }, [ready, expenses, incomes, incomeEntries, recurring, settings.savingsAlert]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, expenses, incomes, incomeEntries, recurring, settings.savingsAlert, settings.savingsAmount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onReminder = useCallback(
     (action) => (action === ACTION_NO_SPEND ? checkInNoSpend() : setAdding({ source: 'manual' })),

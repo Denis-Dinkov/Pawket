@@ -59,7 +59,8 @@ export default function StatsScreen({ year, month, onMonthChange, onAdd, onOpenS
     [expenses, incomes, incomeEntries, recurring, year, month, now, pet?.lastFedAt]
   );
 
-  const stats = useMonthStats(ov, prev.total, year, month);
+  // Compared by spending (needs and wants): putting more into savings isn't spending more
+  const stats = useMonthStats(ov, prev.byBucket.needs + prev.byBucket.wants, year, month);
 
   const { total, byCategory } = ov;
   const status = useMemo(() => (pet ? petStatus({ expenses, incomes, incomeEntries, pet, now }) : null), [expenses, incomes, incomeEntries, pet, now]);

@@ -1,7 +1,7 @@
 // Pure budget logic (no RN) — used by the screens, the dog and the widgets.
 import { categoryById } from './theme';
 import { t } from './i18n';
-import { splitFor, DEFAULT_SPLIT } from './split';
+import { splitFor, DEFAULT_SPLIT, savingsGoalFor } from './split';
 
 export const monthKey = (year, month) => `${year}-${String(month + 1).padStart(2, '0')}`;
 
@@ -185,17 +185,18 @@ export function spendRoom(ov) {
 }
 
 /**
- * The app's main number: what's left of this month's income after what's been spent and saved (spendRoom),
- * the same money the daily amount spreads over the days left. Negative: spent more than the income.
- * ratio: the part of the spending budget (the 80%) still free.
+ * The app's main number: what's still free to spend this month. That's what's left of the income (spendRoom),
+ * minus the recurring payments still due, minus the savings still to be put aside (savingsReserve), so it's
+ * exactly the money the daily limit spreads over the days left. Negative: spending has reached the savings.
+ * ratio: the part of the spending budget (the income minus the savings goal) still free.
  */
 export function freeToSpend(ov, pending = 0) {
   if (!ov.income) return null;
-  // Kept simple on purpose: income minus what's actually spent and saved, no guesses about what's still coming
-  const reserve = 0;
-  const budget = ov.income;
-  const free = spendRoom(ov);
-  return { free, budget, reserve, ratio: free / budget };
+  const reserve = savingsReserve(ov);
+  // The spending budget: the income without this month's savings goal
+  const budget = Math.max(0, ov.income - savingsGoalFor(ov.income, ov.split));
+  const free = spendRoom(ov) - pending - reserve;
+  return { free, budget, reserve, ratio: budget ? free / budget : 0 };
 }
 
 // Fixed costs: paid once a month whether recorded as recurring or by hand. Like recurring payments, they
@@ -204,12 +205,12 @@ export const FIXED_CATEGORIES = new Set(['rent', 'bills']);
 
 
 /**
- * The part of this month's savings target (20% of income) not put aside yet. The daily limit keeps it
- * out of reach, so spending exactly to the limit every day still leaves the 20% at the end of the month.
+ * The part of this month's savings goal (the user's own amount, or the split's 20% of income) not put aside
+ * yet. The daily limit keeps it out of reach, so spending exactly to the limit every day leaves the goal saved.
  */
 export function savingsReserve(ov) {
   if (!ov.income) return 0;
-  return Math.max(0, ov.split.savings * ov.income - ov.byBucket.savings);
+  return Math.max(0, savingsGoalFor(ov.income, ov.split) - ov.byBucket.savings);
 }
 
 /**
@@ -242,11 +243,9 @@ export function dailyLimit(ov, now = new Date(), pendingRecurring = 0) {
   const spentToday = sum(todayNW.filter((e) => e.source !== 'recurring' && !FIXED_CATEGORIES.has(e.categoryId)));
   // All of today's needs and wants: what today took from the savings, whatever it was
   const spentTodayAll = sum(todayNW.filter((e) => e.source !== 'recurring'));
-  // Kept simple on purpose: what's left of the income from the recorded spending, nothing held back or predicted
-  const reserve = 0;
-  pendingRecurring = 0;
-  // Left of the income now, and before today's everyday spending
-  const room = spendRoom(ov);
+  const reserve = savingsReserve(ov);
+  // Left of the income now (after the payments still due), and before today's everyday spending
+  const room = spendRoom(ov) - pendingRecurring;
   const morningRoom = room + spentToday;
   const free = room - reserve;
   const limit = Math.max(0, free) / days;
@@ -268,6 +267,8 @@ export function dailyLimit(ov, now = new Date(), pendingRecurring = 0) {
     todayLimit: morningLimit,
     // The free money this morning, before today's everyday spending: what todayLimit is divided from
     morningFree: Math.max(0, morningRoom - reserve),
+    // The same before the savings are held back, not clamped: lets a screen try another savings goal
+    morningRoom,
     leftToday,
     overToday: Math.max(0, -leftToday),
     // Tomorrow's limit if nothing more is spent today: what's free then, over one day less

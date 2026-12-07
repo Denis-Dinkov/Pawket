@@ -137,10 +137,13 @@ export default function HomeScreen({ year, month, onMonthChange, onOpenSettings,
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [limitOpen, setLimitOpen] = useState(false);
 
-  const ov = useMemo(() => monthOverview({ expenses, incomes, incomeEntries, year, month, now }), [expenses, incomes, incomeEntries, year, month, now]);
+  // The split and the savings goal are read by the budget math from split.js; they're listed only so it reruns
+  const { splits, settings } = store;
+  const savingsAmount = settings?.savingsAmount;
+  const ov = useMemo(() => monthOverview({ expenses, incomes, incomeEntries, year, month, now }), [expenses, incomes, incomeEntries, year, month, now, splits, savingsAmount]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = useMemo(
     () => monthOverview({ expenses, incomes, incomeEntries, year: now.getFullYear(), month: now.getMonth(), now }),
-    [expenses, incomes, incomeEntries, now]
+    [expenses, incomes, incomeEntries, now, splits, savingsAmount] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const status = useMemo(() => petStatus({ expenses, incomes, incomeEntries, pet, now }), [expenses, incomes, incomeEntries, pet, now]);
   const advice = useMemo(
@@ -394,7 +397,10 @@ export default function HomeScreen({ year, month, onMonthChange, onOpenSettings,
                         and the limit sheet has the whole calculation.
                         The chevron sits inside the text, so it follows the last word when the line wraps */}
                     <Text style={s.miniSub} numberOfLines={2}>
-                      {t('от {0} доход', { 0: moneyShort(ov.income) })}{' '}
+                      {[
+                        t('от {0} доход', { 0: moneyShort(ov.income) }),
+                        free && pending > 0 && t('{0} предстоящи', { 0: moneyShort(pending) }),
+                      ].filter(Boolean).join(' · ')}{' '}
                       <Ionicons name="chevron-forward" size={12} color={colors.muted} />
                     </Text>
                   </Touch>

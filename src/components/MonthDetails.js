@@ -57,7 +57,7 @@ export function useMonthStats(ov, prevTotal, year, month) {
       noSpendDays: byDay.slice(0, elapsed).filter((d) => d.count === 0).length,
       avgPerDay: elapsed ? dayToDay / elapsed : 0,
       merchants: Object.values(merchants).sort((a, b) => b.total - a.total).slice(0, 3),
-      vsPrev: prevTotal ? ov.total / prevTotal - 1 : null,
+      vsPrev: prevTotal ? (ov.byBucket.needs + ov.byBucket.wants) / prevTotal - 1 : null,
     };
   }, [ov, prevTotal, year, month]);
 }

@@ -1,6 +1,7 @@
 // The dog's advice: rules over the expenses, no internet. No RN imports.
 import { colors, getCategories, categoryById, money, pct, MONTHS, monthLower } from '../theme';
 import { monthOverview, filterMonth, summarize, shiftMonth, dailyLimit, countsInBudget } from '../budget';
+import { savingsGoalFor, savingsAmountSet } from '../split';
 import { pendingSpend, VARIABLE_CATEGORIES } from '../plans';
 import { t } from '../i18n';
 import { normalizeMerchant } from '../categoryGuess';
@@ -113,17 +114,19 @@ export function getAdvice({ expenses, incomes, incomeEntries, recurring = [], ye
 
   // Savings
   const room = I - byBucket.needs - byBucket.wants;
-  if (total <= I && room < split.savings * I) {
+  // The user's own savings amount when set, otherwise the split's share
+  const saveGoal = savingsGoalFor(I, split);
+  if (total <= I && room < saveGoal) {
     add(60, {
       id: 'savings-short', tone: 'warn', icon: 'wallet',
-      title: t('Спестяванията падат под {s}% 🐷'),
-      text: t('{0} ще останат най-много {1} ({2}) вместо {3}. Следващия месец задели спестяванията още в деня на заплатата — каквото остане, лесно се харчи.', { 0: isCurrent ? t('Дори без нови разходи') : t('Този месец'), 1: money(Math.max(0, room)), 2: pct(Math.max(0, room) / I), 3: money(split.savings * I) }),
+      title: savingsAmountSet() ? t('Спестяванията падат под целта ти 🐷') : t('Спестяванията падат под {s}% 🐷'),
+      text: t('{0} ще останат най-много {1} ({2}) вместо {3}. Следващия месец задели спестяванията още в деня на заплатата — каквото остане, лесно се харчи.', { 0: isCurrent ? t('Дори без нови разходи') : t('Този месец'), 1: money(Math.max(0, room)), 2: pct(Math.max(0, room) / I), 3: money(saveGoal) }),
     });
   } else if (isCurrent && dayFrac > 0.5 && byBucket.savings === 0) {
     add(30, {
       id: 'savings-now', tone: 'tip', icon: 'wallet',
       title: t('Задели спестяванията сега 💰'),
-      text: t('Още няма нищо отделено за спестявания. Прехвърли {0} в спестовна сметка и го запиши в категория „Спестявания“.', { 0: money(split.savings * I) }),
+      text: t('Още няма нищо отделено за спестявания. Прехвърли {0} в спестовна сметка и го запиши в категория „Спестявания“.', { 0: money(saveGoal) }),
     });
   }
 
@@ -208,7 +211,7 @@ export function getAdvice({ expenses, incomes, incomeEntries, recurring = [], ye
     add(20, {
       id: 'daily-limit', tone: 'tip', icon: 'calendar-outline',
       title: t('Днес харчи до {0}', { 0: money(daily.todayLimit) }),
-      text: t('Остават ти {0} за {1} дни — около {2} на ден.', { 0: money(daily.morningFree), 1: daysLeft, 2: money(daily.todayLimit) }),
+      text: t('Остават ти {0} за {1} дни — това прави {2} на ден. Така в края на месеца ще имаш {3} спестени.', { 0: money(daily.morningFree), 1: daysLeft, 2: money(daily.todayLimit), 3: money(daily.savings) }),
     });
   }
 

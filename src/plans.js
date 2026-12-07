@@ -1,6 +1,7 @@
 // Recurring payments and savings goals. Pure logic, no RN imports.
-import { monthKey, shiftMonth, countsInBudget, spendRoom, filterMonth } from './budget';
-import { categoryById } from './theme';
+import { monthKey, shiftMonth, countsInBudget, spendRoom, savingsReserve, filterMonth, monthIncome } from './budget';
+import { currentSplit } from './split';
+import { categoryById, monthLower } from './theme';
 import { t } from './i18n';
 
 const parseKey = (key) => {
@@ -95,7 +96,7 @@ export function goalSaved(goal, expenses = []) {
 
 export function goalProgress(goal, expenses = []) {
   const saved = goalSaved(goal, expenses);
-  return { saved, left: Math.max(0, goal.target - saved), progress: goal.target ? Math.min(1, saved / goal.target) : 0, done: saved >= goal.target };
+  return { saved, left: Math.max(0, goal.target - saved), progress: goal.target ? Math.min(1, Math.max(0, saved) / goal.target) : 0, done: saved >= goal.target };
 }
 
 // The goal Home and Charlie talk about: an unfinished one first. states: [{ g, p: goalProgress(g) }]
@@ -126,6 +127,8 @@ export function monthForecast(ov, now = new Date(), pending = 0) {
   const { isCurrent, daysLeft, daysInMonth } = ov.progress;
   if (!isCurrent || !ov.income) return null;
   const elapsed = Math.max(1, daysInMonth - daysLeft + 1);
+  // A pace needs a week behind it: one big shop on the 2nd would otherwise look like overspending all month
+  if (elapsed < MIN_PACE_DAYS) return null;
   // Only categories spent evenly through the month are extrapolated (same set as the advice).
   // One-off costs like rent, bills or a big purchase are already in `remaining` and must not be multiplied by the days left.
   const variable = ov.list
@@ -133,11 +136,14 @@ export function monthForecast(ov, now = new Date(), pending = 0) {
     .reduce((a, e) => a + e.amount, 0);
   const perDayVariable = variable / elapsed;
   // Today is partly spent already, so it counts as half a day
-  // The same money as freeToSpend
-  const free = spendRoom(ov);
+  // The same money as freeToSpend: the savings still to be put aside aren't for spending
+  const free = spendRoom(ov) - pending - savingsReserve(ov);
   const end = free - perDayVariable * Math.max(0, daysLeft - 0.5);
   return { end, perDayVariable, daysLeft };
 }
+
+// Days of a month before its spending pace says anything
+const MIN_PACE_DAYS = 7;
 
 // A month the user only caught part of: they started logging after its first week
 const PARTIAL_START_DAY = 7;
@@ -175,6 +181,35 @@ export function averageNeeds(expenses = [], now = new Date(), months = 3, fallba
   return totals.reduce((a, x) => a + x, 0) / totals.length;
 }
 
+// Emergency fund: 6 months of needs is the usual advice (3 is the floor for a steady income, more when it varies)
+export const EMERGENCY_COVER = 6;
+export const EMERGENCY_COVERS = [3, 6, 9, 12];
+export const emergencyTarget = (needs, cover = EMERGENCY_COVER) => Math.ceil((needs * cover) / 10) * 10;
+// The months a fund covers: its own choice, or for one made before that was stored, what its fixed target came to
+export const emergencyCover = (goal, needs) =>
+  goal?.cover || (needs > 0 && goal?.target ? Math.max(1, Math.round(goal.target / needs)) : EMERGENCY_COVER);
+
+// Average monthly needs over the last 6 months; with no history, the planned needs budget of this month
+export function emergencyNeeds({ expenses = [], incomes, incomeEntries }, now = new Date()) {
+  const planned = monthIncome({ incomes, incomeEntries }, now.getFullYear(), now.getMonth()).total * currentSplit(now).needs;
+  return averageNeeds(expenses, now, 6, planned);
+}
+
+// The emergency funds with their target following the current average needs (the same array when nothing changed)
+export function syncEmergencyGoals(goals, needs) {
+  if (!(needs > 0)) return goals;
+  let changed = false;
+  const next = goals.map((g) => {
+    if (g.kind !== 'emergency') return g;
+    const cover = emergencyCover(g, needs);
+    const target = emergencyTarget(needs, cover);
+    if (target === g.target && cover === g.cover) return g;
+    changed = true;
+    return { ...g, cover, target };
+  });
+  return changed ? next : goals;
+}
+
 // Hours until a wish may be bought (48-hour rule); 0 when it's ready to decide
 export const WISH_HOURS = 48;
 export const wishHoursLeft = (wish, now = new Date()) =>
@@ -188,3 +223,47 @@ export const FUND_PRESETS = [
   { get name() { return t('Коледа'); }, icon: 'gift' },
   { get name() { return t('Ваканция'); }, icon: 'airplane' },
 ];
+
+const LEFTOVER_MIN_ENTRIES = 3;
+
+/**
+ * Month end: what's left of a closed month's income goes into savings, as a "Savings" entry on its last day
+ * (source 'leftover', leftoverOf: its month). Months from `from` (the month this started) up to last month.
+ * leftovers: { 'YYYY-MM': true } for months already handled, so an entry the user deleted isn't added again.
+ * An entry still there follows later edits of its month (a forgotten expense added lowers it).
+ * Returns { expenses, leftovers, moved: [{ key, month, amount }] }, or null when nothing changes.
+ */
+export function syncLeftovers({ expenses = [], incomes = {}, incomeEntries = [], leftovers = {}, from }, now = new Date()) {
+  if (!from) return null;
+  const currentKey = monthKey(now.getFullYear(), now.getMonth());
+  let { year, month } = parseKey(from);
+  let list = expenses;
+  let marks = leftovers;
+  const moved = [];
+  while (monthKey(year, month) < currentKey) {
+    const key = monthKey(year, month);
+    const own = list.find((e) => e.leftoverOf === key);
+    const entries = filterMonth(list, year, month).filter((e) => e.leftoverOf !== key && countsInBudget(e));
+    const spent = entries.reduce((a, e) => a + e.amount, 0);
+    // A month with hardly anything written down isn't a real leftover: it waits (like the month-end score)
+    const made = entries.filter((e) => e.source !== 'recurring').length;
+    const income = monthIncome({ incomes, incomeEntries }, year, month).total;
+    const left = Math.round(Math.max(0, income - spent) * 100) / 100;
+    if (!marks[key] && made >= LEFTOVER_MIN_ENTRIES) {
+      marks = { ...marks, [key]: true };
+      if (left > 0) {
+        // The last minute of the month, so it's that month's money and never today's spending
+        const date = new Date(year, month + 1, 0, 23, 59).toISOString();
+        list = [
+          { id: `leftover-${key}`, amount: left, categoryId: 'saving', merchant: '', note: t('Остатък от {0}', { 0: monthLower(month) }), date, loggedAt: date, source: 'leftover', leftoverOf: key },
+          ...list,
+        ];
+        moved.push({ key, month, amount: left });
+      }
+    } else if (own && Math.abs(own.amount - left) >= 0.005) {
+      list = left > 0 ? list.map((e) => (e === own ? { ...e, amount: left } : e)) : list.filter((e) => e !== own);
+    }
+    ({ year, month } = shiftMonth(year, month, 1));
+  }
+  return list !== expenses || marks !== leftovers ? { expenses: list, leftovers: marks, moved } : null;
+}

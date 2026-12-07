@@ -2,20 +2,21 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { monthKey, monthIncome } from './budget';
-import { setCustomCategories, CUSTOM_SHADES, money, categoryById } from './theme';
+import { setCustomCategories, CUSTOM_SHADES, money, categoryById, monthLower } from './theme';
 import { evaluateClosedMonths, feedPet, stageFor } from './pet/logic';
-import { dueRecurring, goalProgress, resumedLastKey, WISH_HOURS } from './plans';
+import { dueRecurring, goalProgress, resumedLastKey, WISH_HOURS, emergencyNeeds, syncEmergencyGoals, syncLeftovers } from './plans';
 import { weekMissions, weekKey, activityDays, streak, MISSION_XP } from './pet/missions';
 import { outfitOf, toggleItem } from './pet/outfit';
 import { animateNextLayout } from './motion';
 import { scheduleWishReminder, cancelWishReminder } from './reminders';
 import { t, setLang, resolveLang } from './i18n';
-import { setSplits } from './split';
+import { setSplits, setSavingsAmount } from './split';
 import { startNoSpend, sessionState, SESSION_XP, NOSPEND_XP_BEFORE } from './sessions';
 import { takePendingPayments, writeCategorizer, matchManual } from './pendingPayments';
 import { guessCategory, rememberedCategory, sameMerchant, normalizeMerchant } from './categoryGuess';
 import { takeNotificationReports } from './androidPayments';
 import { groupReports } from './notificationPayments';
+import { convertForeign } from './deeplink';
 
 // Payments booked by themselves: the Apple Pay automations on the iPhone, the notification reader on Android
 const AUTO_SOURCE = Platform.OS === 'android' ? 'gpay' : 'applepay';
@@ -46,6 +47,7 @@ const EMPTY = {
   recurring: [],
   // Savings goals: { id, name, icon, target, deadline?, createdAt, kind? }. The saved money is the expenses with goalId.
   // kind: undefined (a goal), 'fund' (a sinking fund for a yearly cost), 'emergency' (the emergency fund)
+  // cover: months of needs an emergency fund holds; its target is kept in step with average needs (see plans.js)
   goals: [],
   // The 48-hour wishlist: { id, name, amount, categoryId, createdAt, decision?: 'bought' | 'skipped', decidedAt? }
   wishes: [],
@@ -58,6 +60,10 @@ const EMPTY = {
   // coachModel: the model picked for the chat with the dog (see ai/coach.js); unset = the default for the keys there are
   settings: { theme: 'system', language: 'system', reminder: { enabled: false, hour: 20 }, liveActivity: true, savingsAlert: true },
   lastBackupAt: null,
+  // Month-end leftovers moved into savings (plans.js syncLeftovers): the first month it applies to, and the
+  // months already handled
+  leftoverFrom: null,
+  leftovers: {},
   // When payment files were last imported (importPayments). A save that holds it lets those files be deleted.
   lastImport: 0,
 };
@@ -136,6 +142,7 @@ export function StoreProvider({ children }) {
   setCustomCategories(data.categories);
   // The budget split per month (split.js), needed by the pure modules too
   setSplits(data.splits);
+  setSavingsAmount(data.settings?.savingsAmount);
   // The language is set here, before anything below (or any screen) produces text
   const lang = resolveLang(data.settings?.language);
   setLang(lang);
@@ -206,6 +213,44 @@ export function StoreProvider({ children }) {
     return () => sub.remove();
   }, [flush]);
 
+  // Month end: a closed month's leftover goes into savings. It starts with the month it was first seen in,
+  // so older months aren't swept in all at once; edits of a closed month keep its entry in step
+  const { leftoverFrom, leftovers: lLeftovers } = data;
+  useEffect(() => {
+    if (!ready || !data.pet) return undefined;
+    const run = () => {
+      const now = new Date();
+      const d = dataRef.current;
+      if (!d.leftoverFrom) {
+        setData((x) => (x.leftoverFrom ? x : { ...x, leftoverFrom: monthKey(now.getFullYear(), now.getMonth()) }));
+        return;
+      }
+      const res = syncLeftovers({ ...d, from: d.leftoverFrom }, now);
+      if (!res) return;
+      setData((x) => {
+        const again = syncLeftovers({ ...x, from: x.leftoverFrom }, now);
+        return again ? { ...x, expenses: again.expenses, leftovers: again.leftovers } : x;
+      });
+      const last = res.moved[res.moved.length - 1];
+      if (last) {
+        showToast({ text: t('Остатъкът от {0} ({1}) отиде в спестяванията 🐷', { 0: monthLower(last.month), 1: money(last.amount) }), icon: 'wallet', celebrate: true });
+      }
+    };
+    run();
+    // A month can end while the app stays open in the background
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && run());
+    return () => sub.remove();
+  }, [ready, !!data.pet, data.expenses, data.incomes, data.incomeEntries, leftoverFrom, lLeftovers, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The emergency fund's target follows average needs: it's recomputed whenever spending or income changes
+  useEffect(() => {
+    if (!ready || !data.goals.some((g) => g.kind === 'emergency')) return;
+    setData((d) => {
+      const goals = syncEmergencyGoals(d.goals, emergencyNeeds(d));
+      return goals === d.goals ? d : { ...d, goals };
+    });
+  }, [ready, data.goals, data.expenses, data.incomes, data.incomeEntries]);
+
   const dataRef = useRef(data);
   dataRef.current = data;
 
@@ -274,7 +319,7 @@ export function StoreProvider({ children }) {
       const known = new Set(dataRef.current.expenses.map((e) => e.paymentId).filter(Boolean));
       let pool = dataRef.current.expenses;
       const matched = {};
-      const fresh = [];
+      let fresh = [];
       for (const p of payments) {
         if (known.has(p.id)) continue;
         const m = matchManual(p, pool, sameMerchant);
@@ -285,6 +330,8 @@ export function StoreProvider({ children }) {
         }
         fresh.push({ ...p, maybeDuplicate: p.maybeDuplicate || m.flag });
       }
+      // Dollars and pounds in euro at the day's rate (or noted for a check when offline)
+      fresh = await convertForeign(fresh);
       // Marks the saved data as holding this import, even when nothing changed (the files still have to go)
       const token = Math.max(Date.now(), (dataRef.current.lastImport || 0) + 1);
       importCleanup.current.push({ token, done });
@@ -307,7 +354,8 @@ export function StoreProvider({ children }) {
               amount: p.amount,
               categoryId: cat && !cat.archived ? remembered : guessCategory(p.merchant),
               merchant: p.merchant,
-              note: '',
+              // A payment in dollars or pounds says what was paid (see convertForeign)
+              note: p.note || '',
               source: AUTO_SOURCE,
               date: p.date,
               loggedAt: p.date,
@@ -525,7 +573,14 @@ export function StoreProvider({ children }) {
             // Saving an edit (it always carries the category) counts as having checked an automatic payment
             expenses: d.expenses.map((e) =>
               e.id === id
-                ? { ...e, ...patch, ...(merchant != null && { merchant }), ...(patch.categoryId && { unreviewed: undefined }) }
+                ? {
+                  ...e,
+                  ...patch,
+                  ...(merchant != null && { merchant }),
+                  ...(patch.categoryId && { unreviewed: undefined }),
+                  // A month-end leftover whose amount the user changed is theirs now: it stops following the month
+                  ...(e.leftoverOf && patch.amount != null && patch.amount !== e.amount && { leftoverOf: undefined }),
+                }
                 : others?.has(e.id)
                   ? { ...e, categoryId: patch.categoryId, unreviewed: undefined }
                   : e
@@ -607,12 +662,12 @@ export function StoreProvider({ children }) {
       removeRecurring: (id) => setData((d) => ({ ...d, recurring: d.recurring.filter((r) => r.id !== id) })),
 
       // Savings goals
-      addGoal: ({ name, icon, target, deadline, kind }) =>
+      addGoal: ({ name, icon, target, deadline, kind, cover }) =>
         setData((d) => ({
           ...d,
           goals: [
             ...d.goals,
-            { id: newId(), name: name.trim(), icon, target, deadline: deadline || null, kind: kind || null, createdAt: new Date().toISOString() },
+            { id: newId(), name: name.trim(), icon, target, deadline: deadline || null, kind: kind || null, ...(kind === 'emergency' && { cover }), createdAt: new Date().toISOString() },
           ],
         })),
       updateGoal: (id, patch) => setData((d) => ({ ...d, goals: d.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) })),

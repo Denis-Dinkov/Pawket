@@ -2,7 +2,7 @@
 // Pawket was closed or the phone was locked. Each one is a JSON file in the App Group container:
 // { id, amount: "8,83 €", merchant, date }. They are read when the app comes to the front and deleted once
 // the saved data holds them. react-native is required lazily, so the pure parts below load in Node tests.
-import { parseAmount } from './deeplink';
+import { euroAmount } from './deeplink';
 import { RULES, LEGAL_WORDS, PROCESSOR_PREFIXES, GENERIC_WORDS } from './categoryGuess';
 import { categoryById } from './theme';
 import { FIXED_CATEGORIES } from './budget';
@@ -139,10 +139,10 @@ async function takeInboxPayments() {
 
 // Raw file content → payment, or null. Pure, so it can be tested without a phone.
 export function toPayment(raw) {
-  const amount = parseAmount(raw?.amount);
+  const { amount, foreign } = euroAmount(raw?.amount);
   if (!(amount > 0)) return null;
   const date = raw.date && !Number.isNaN(Date.parse(raw.date)) ? new Date(raw.date).toISOString() : new Date().toISOString();
-  return { id: String(raw.id || date), amount, merchant: String(raw.merchant || '').trim(), date, maybeDuplicate: !!raw.maybeDuplicate };
+  return { id: String(raw.id || date), amount, merchant: String(raw.merchant || '').trim(), date, maybeDuplicate: !!raw.maybeDuplicate, ...(foreign && { foreign }) };
 }
 
 const DAY = 24 * 3600000;

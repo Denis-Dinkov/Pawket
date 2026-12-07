@@ -6,7 +6,8 @@ import { pushToNativeWidget } from './nativeWidget';
  * Updates the widgets (with a short delay) when data changes and when going to the background.
  * Returns a function for a manual refresh — e.g. after the dog snapshots are ready.
  */
-export default function useWidgetSync({ ready, expenses, incomes, incomeEntries, recurring, categories, pet }) {
+// savingsAmount: only a trigger, the budget math reads it from split.js
+export default function useWidgetSync({ ready, expenses, incomes, incomeEntries, recurring, categories, pet, savingsAmount }) {
   const latest = useRef(null);
   latest.current = { expenses, incomes, incomeEntries, recurring, pet };
 
@@ -17,7 +18,7 @@ export default function useWidgetSync({ ready, expenses, incomes, incomeEntries,
     // After the flying amount (~1.3 s), so the JSON work and the native call don't land mid-animation
     const timer = setTimeout(push, 1500);
     return () => clearTimeout(timer);
-  }, [ready, expenses, incomes, incomeEntries, recurring, categories, pet, push]);
+  }, [ready, expenses, incomes, incomeEntries, recurring, categories, pet, savingsAmount, push]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => st === 'background' && push());

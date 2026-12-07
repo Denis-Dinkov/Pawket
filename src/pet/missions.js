@@ -26,7 +26,7 @@ export const loggedDay = (e) => dayKey(e.loggedAt || e.date);
 export function activityDays({ expenses = [], incomeEntries = [], pet }) {
   const days = new Set(pet?.activeDays || []);
   if (pet?.lastActiveDay) days.add(pet.lastActiveDay);
-  expenses.forEach((e) => e.source !== 'recurring' && !e.offBudget && days.add(loggedDay(e)));
+  expenses.forEach((e) => e.source !== 'recurring' && e.source !== 'leftover' && !e.offBudget && days.add(loggedDay(e)));
   incomeEntries.forEach((e) => days.add(loggedDay(e)));
   return days;
 }

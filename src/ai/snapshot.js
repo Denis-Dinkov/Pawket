@@ -6,6 +6,7 @@ import { pendingSpend, upcomingPayments, goalProgress, monthlyNeeded, monthForec
 import { getCategories, categoryById, incomeKindById, MONTHS } from '../theme';
 import { getAdvice } from '../pet/advice';
 import { t } from '../i18n';
+import { savingsGoalFor, savingsAmountSet } from '../split';
 
 // Earlier months to include, and the most entries of the current month (newest first)
 const HISTORY_MONTHS = 5;
@@ -85,7 +86,8 @@ export function financeSnapshot(data, now = new Date()) {
     );
     if (pending > 0) add(`Recurring payments still due this month (not booked yet): ${n(pending)}.`);
     if (free) {
-      add(`Free to spend until the end of the month: ${n(free.free)}. This is income − spent − saved − recurring payments still due − the part of the 20% savings not put aside yet (${n(free.reserve)}).`);
+      add(`Savings goal this month: ${n(savingsGoalFor(I, ov.split))} (${savingsAmountSet() ? 'an amount the user chose' : `${Math.round(ov.split.savings * 100)}% of income`}). The daily limit keeps it out of reach.`);
+      add(`Free to spend until the end of the month: ${n(free.free)}. This is income − spent − saved − recurring payments still due − the part of the savings goal not put aside yet (${n(free.reserve)}).`);
     }
     if (daily) {
       add(
